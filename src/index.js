@@ -54,6 +54,39 @@ export default {
       return null;
     };
 
+    if(url.pathname==="/api/shop" && ["GET","PUT"].includes(request.method)){
+      const defaults={location:"Bukawada, Jagtial",hours:"10 AM – 9 PM",phone:"7981686569",
+        whatsapp:"7981686569",instagram:"srilatha_creations_9",photo:"",description:""};
+      if(request.method==="GET"){
+        try{
+          const row=await env.DB.prepare("SELECT details FROM storefront_profile WHERE id=1").first();
+          return json({success:true,shop:row?JSON.parse(row.details):defaults});
+        }catch(err){
+          if(/no such table.*storefront_profile/i.test(err.message))return json({success:true,shop:defaults});
+          return json({error:"Shop details unavailable"},503);
+        }
+      }
+      const denied=requireAdmin();
+      if(denied)return denied;
+      const body=await request.json().catch(()=>null);
+      if(!body || typeof body!=="object")return json({error:"Invalid details"},400);
+      const shop={};
+      for(const key of Object.keys(defaults)){
+        if(typeof body[key]!=="string")return json({error:"Missing "+key},400);
+        shop[key]=body[key].trim();
+      }
+      if(!shop.location||shop.location.length>150||!shop.hours||shop.hours.length>80||
+        shop.description.length>500||![shop.phone,shop.whatsapp].every(n=>/^[6-9][0-9]{9}$/.test(n))||
+        !/^[a-zA-Z0-9_.]{1,30}$/.test(shop.instagram)||
+        (shop.photo&&!/^\/assets\/images\/products\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(shop.photo)))
+        return json({error:"Check public shop details and photo."},400);
+      try{
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS storefront_profile (id INTEGER PRIMARY KEY, details TEXT NOT NULL)").run();
+        await env.DB.prepare("INSERT INTO storefront_profile(id,details) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET details=excluded.details").bind(JSON.stringify(shop)).run();
+        return json({success:true,shop});
+      }catch{return json({error:"Unable to save shop details"},503)}
+    }
+
     const cleanPhone = value => {
       let digits = String(value || "").replace(/\D/g, "");
 
