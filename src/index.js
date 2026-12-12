@@ -302,19 +302,19 @@ export default {
       request.method === "GET"
     ) {
       try {
-        const products =
-          await env.DB
-            .prepare(
-              `SELECT *
-               FROM products
-               WHERE is_active = 1
-               ORDER BY id DESC`
-            )
-            .all();
-
-        return json(
-          products.results
+        const paged = url.searchParams.has("before");
+        const before = Number(url.searchParams.get("before"));
+        if (paged && (!Number.isSafeInteger(before) || before < 0)) {
+          return json({error:"Invalid product cursor"}, 400);
+        }
+        const query = env.DB.prepare(
+          "SELECT id,name,category,description,price,sale_price,image_url,stock FROM products WHERE is_active = 1" +
+          (before && paged ? " AND id < ?" : "") +
+          " ORDER BY id DESC" + (paged ? " LIMIT 25" : "")
         );
+        const {results} = await (before && paged ? query.bind(before) : query).all();
+        if (!paged) return json(results);
+        return json({items:results.slice(0,24), next:results.length>24 ? results[23].id : null});
       } catch (error) {
         return json(
           {
