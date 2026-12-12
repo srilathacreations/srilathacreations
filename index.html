@@ -978,8 +978,8 @@ footer{
   </a>
 
   <div class="search" id="searchBox">
-   <input id="search" placeholder="Search products, jewellery, blouse works...">
-   <button aria-label="Search" onclick="render();fullCatalog()">⌕</button>
+   <input id="search" maxlength="120" placeholder="Search products, jewellery, blouse works...">
+   <button aria-label="Search" onclick="searchCatalog()">⌕</button>
   </div>
 
   <div class="actions">
@@ -2346,22 +2346,9 @@ ${
 
 /* PRODUCTS */
 
-let cursor=0, fetching=false, fullRequested=false, refreshPending=false;
-function fullCatalog(){fullRequested=true;if(!fetching && cursor!==null)loadProducts()}
-async function loadProducts(){
- if(fetching || cursor===null)return;
- fetching=true;
- const full=fullRequested;
- const more=document.getElementById("more"), status=document.getElementById("catalogStatus");
- more.disabled=true;
- status.textContent="Loading products…";
- try{
-  const response=await fetch(full?"/api/products":"/api/products?before="+cursor,{cache:"no-store"});
-  if(!response.ok)throw Error();
-  const page=await response.json();
-  const data=Array.isArray(page)?page:page.items;
-  if(!Array.isArray(data))throw Error();
-  const batch=
+const byId=new Map();
+function mapProducts(data){
+  return (
    Array.isArray(data)
     ? data.map(p=>{
 
@@ -2413,22 +2400,57 @@ async function loadProducts(){
        };
 
       })
-    : [];
+    : []);
 
-  if(full || Array.isArray(page))products=batch;else products.push(...batch);
+}
+let cursor=0, fetching=false, requestId=0;
+async function loadProducts(reset=false){
+ if(reset){cursor=0;products=[];document.getElementById("products").innerHTML=""}
+ else if(fetching || cursor===null)return;
+ const id=++requestId;
+ fetching=true;
+ const more=document.getElementById("more"), status=document.getElementById("catalogStatus");
+ more.disabled=true;
+ more.textContent="Show more products";
+ status.textContent="Loading products…";
+ try{
+  const q=document.getElementById("search").value.trim();
+  const response=await fetch("/api/products?before="+cursor+"&category="+encodeURIComponent(current)+"&q="+encodeURIComponent(q),{cache:"no-store"});
+  if(!response.ok)throw Error();
+  const page=await response.json();
+  if(id!==requestId)return;
+  if(!Array.isArray(page.items))throw Error();
+  const batch=mapProducts(page.items);
+  batch.forEach(p=>byId.set(p.id,p));
+  products.push(...batch);
   cursor=page.next??null;
   status.textContent="";
   render();
   updateWishlist();
  }catch(error){
+  if(id!==requestId)return;
   status.textContent="Unable to load products. Please retry.";
   more.textContent="Retry";
  }finally{
-  fetching=false;
-  more.disabled=false;
-  more.hidden=cursor===null;
-  if(refreshPending){refreshPending=false;fullRequested=true;cursor=0;loadProducts();}
-  else if(!full && fullRequested && cursor!==null)loadProducts();
+  if(id===requestId){
+   fetching=false;
+   more.disabled=false;
+   more.hidden=cursor===null;
+  }
+ }
+}
+async function loadSavedProducts(){
+ const ids=wishlist.filter(id=>!byId.has(id));
+ try{
+  for(let start=0;start<ids.length;start+=24){
+   const response=await fetch("/api/products?before=0&ids="+ids.slice(start,start+24).join(","),{cache:"no-store"});
+   if(!response.ok)throw Error();
+   const page=await response.json();
+   mapProducts(page.items).forEach(p=>byId.set(p.id,p));
+  }
+  updateWishlist();
+ }catch{
+  document.getElementById("wishlistItems").insertAdjacentHTML("beforeend","<p>Some saved items could not load. Reopen to retry.</p>");
  }
 }
 
@@ -2437,7 +2459,7 @@ function render(){
  const q=
   (
    document.getElementById("search").value||""
-  ).toLowerCase();
+  ).trim().toLowerCase();
 
  const list=
   products.filter(p=>
@@ -2526,19 +2548,24 @@ function render(){
 function filterCat(cat,el){
 
  current=cat;
- if(cat!=="all")fullCatalog();
+ clearTimeout(searchTimer);
 
  document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
 
  if(el)el.classList.add("active");
 
- render();
+ loadProducts(true);
 
  document.querySelector("#shop").scrollIntoView({behavior:"smooth"});
 }
 
 let searchTimer;
-document.getElementById("search").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{render();fullCatalog()},220)});
+function searchCatalog(){
+ clearTimeout(searchTimer);
+ loadProducts(true);
+ document.querySelector("#shop").scrollIntoView({behavior:"smooth"});
+}
+document.getElementById("search").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{searchCatalog()},220)});
 
 /* WISHLIST */
 
@@ -2565,7 +2592,7 @@ function updateWishlist(){
 
  const items=
   wishlist
-   .map(id=>products.find(p=>p.id===id))
+   .map(id=>byId.get(id))
    .filter(Boolean);
 
  document.getElementById("wishlistItems").innerHTML=
@@ -2618,7 +2645,7 @@ function toggleWishlist(force){
    ? force
    : !d.classList.contains("open");
 
- if(open && wishlist.length)fullCatalog();
+ if(open && wishlist.length)loadSavedProducts();
  cartD.classList.remove("open");
 
  d.classList.toggle("open",open);
@@ -2635,7 +2662,7 @@ function saveCart(){
 function addCart(id){
 
  const p=
-  products.find(x=>x.id===id);
+  byId.get(id);
 
  if(!p||p.stock<=0)return;
 
@@ -3043,8 +3070,8 @@ localStorage.setItem(
   appliedCoupon=null;
   couponDiscount=0;
 
-  if(fetching)refreshPending=true;
-  else{fullRequested=true;cursor=0;await loadProducts();}
+  byId.clear();
+  await loadProducts(true);
 
  }catch(error){
 
