@@ -76,7 +76,7 @@ img{max-width:100%;display:block}
 .brand img{
  height:66px;
  width:230px;
- object-fit:cover;
+ object-fit:contain;
  border-radius:8px;
 }
 
@@ -277,7 +277,7 @@ img{max-width:100%;display:block}
 .slide img{
  width:100%;
  height:100%;
- object-fit:cover;
+ object-fit:contain;
 }
 
 .slide:after{
@@ -418,7 +418,7 @@ img{max-width:100%;display:block}
 .productimg img{
  width:100%;
  height:100%;
- object-fit:cover;
+ object-fit:contain;
 }
 
 .badge{
@@ -549,7 +549,7 @@ img{max-width:100%;display:block}
 .wishlistitem img{
  width:70px;
  height:78px;
- object-fit:cover;
+ object-fit:contain;
  border-radius:10px;
 }
 
@@ -1083,9 +1083,9 @@ footer{
    </div>
 
    <div class="dots">
-    <span class="dot active" onclick="goSlide(0)"></span>
-    <span class="dot" onclick="goSlide(1)"></span>
-    <span class="dot" onclick="goSlide(2)"></span>
+    <button type="button" class="dot active" aria-label="Wedding collection" onclick="goSlide(0)"></button>
+    <button type="button" class="dot" aria-label="Designer blouses" onclick="goSlide(1)"></button>
+    <button type="button" class="dot" aria-label="Jewellery collection" onclick="goSlide(2)"></button>
    </div>
 
   </div>
@@ -1136,15 +1136,16 @@ footer{
 }
 
 .wedding-media{
-  min-height:430px;
+  min-height:0;
+  align-self:center;
   overflow:hidden;
 }
 
 .wedding-media img{
   width:100%;
-  height:100%;
-  min-height:430px;
-  object-fit:cover;
+  height:auto;
+  display:block;
+  object-fit:contain;
 }
 
 .weddingcopy{
@@ -1430,6 +1431,64 @@ footer{
     width:220px;
   }
 }
+
+/* Full-frame collections and compact navigation */
+.hero-card{display:grid;min-height:0;background:#fff6ed;border-radius:18px}
+.hero-card .slide{position:static;grid-area:1/1;display:grid;grid-template-columns:42% 58%;align-items:center;min-width:0;transition:opacity .35s}
+.slide:after{display:none}
+.slide img{grid-area:1/2;align-self:center;height:auto;max-height:510px;display:block;border-radius:0}
+.hero-card .hero-copy{position:static;transform:none;padding:30px 8% 52px;grid-area:1/1;max-width:none}
+.hero h1{font-size:clamp(30px,3.5vw,52px)}
+.dots{bottom:15px;left:3.4%;align-items:center}
+.dot{background:#dec2cb;border:none;padding:0}
+.dot.active{background:var(--pink)}
+.productimg{display:grid;grid-template-columns:1fr auto;grid-template-rows:minmax(0,1fr) 42px;align-items:center;aspect-ratio:4/5;background:white}
+.productimg img{grid-area:1/1/2/3;min-height:0;display:block;border-radius:0}
+.productimg .heart,.productimg .badge{position:static;justify-self:start;margin:0 5px}
+.productimg .badge{background:#fff2f6;white-space:nowrap}
+.productimg .heart{background:#fff2f6}
+.productimg .heart.active{background:var(--pink)}
+.offer-banner img{height:auto;aspect-ratio:auto;border-radius:0}
+.final-footer{padding-block:24px 18px;gap:18px}
+.final-footer summary{font-weight:700;color:#ffd78c;list-style:none;margin-bottom:8px;cursor:pointer}
+.final-footer summary::-webkit-details-marker{display:none}
+.footer-copy{padding:12px 52px}
+@media(max-width:960px){
+.nav .shell{justify-content:flex-start}
+.brand img{height:42px;width:150px}
+.hero-card .slide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}
+.slide img{grid-area:1/1;width:100%;height:auto;max-height:45vh}
+.hero-card .hero-copy{grid-area:2/1;padding:14px 16px 39px;align-self:start}
+.hero h1{font-size:clamp(24px,6.5vw,32px);line-height:1.08;margin:6px 0}
+.hero p{font-size:13px;line-height:1.4;margin:6px 0}
+.hero .btnrow{margin-top:10px}
+.hero .btn{padding:10px 16px}
+.dots{left:16px;bottom:14px}
+.wedding-media{min-height:0}
+.wedding-media img{height:auto;min-height:0;border-radius:0}
+}
+@media(max-width:760px){
+.header-main{padding-block:5px;gap:5px}
+.nav .shell{padding:2px 8px}
+#offersContainer{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:0;gap:12px}
+#offersContainer .offer-banner{flex:0 0 100%;scroll-snap-align:start;min-width:0;border-radius:14px}
+.offer-content{flex-wrap:wrap}
+.hero{padding-top:10px}
+footer{margin-top:16px}
+.final-footer{grid-template-columns:1fr;gap:0;padding:16px 18px 0}
+.final-footer>div:first-child{text-align:center;padding-bottom:12px}
+.final-footer>div:first-child p{line-height:1.5}
+.final-footer>div:first-child br{display:none}
+.footer-brand-logo{width:155px;margin:0 auto 6px;display:block}
+.final-footer details{border-top:1px solid #ffffff30}
+.final-footer summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:0;font-size:14px;padding-right:46px}
+.final-footer summary:after{content:'+';font-size:20px;font-weight:400}
+.final-footer details[open] summary:after{content:'−'}
+.final-footer details a{display:flex;align-items:center;min-height:40px;font-size:14px}
+.final-footer details p{padding:0 0 12px;font-size:14px}
+.footer-copy{font-size:10px;padding:12px 48px 16px}
+.floatwa{width:40px;height:40px;bottom:8px;right:8px}
+}
 </style>
 
 
@@ -1647,16 +1706,13 @@ footer{
 
       <p>
         Boutique • Fashion • Jewellery • Embroidery
-        <br>
-        Where fashion meets passion.
+
       </p>
 
     </div>
 
 
-    <div>
-
-      <h4>Shop</h4>
+    <details open><summary>Shop</summary>
 
       <a href="#shop">
         Featured Collection
@@ -1674,12 +1730,10 @@ footer{
         Sarees
       </a>
 
-    </div>
+    </details>
 
 
-    <div>
-
-      <h4>Visit</h4>
+    <details open><summary>Visit</summary>
 
       <p>
         Bukawada, Jagtial
@@ -1689,12 +1743,10 @@ footer{
         Since 2008
       </p>
 
-    </div>
+    </details>
 
 
-    <div>
-
-      <h4>Support</h4>
+    <details open><summary>Support</summary>
 
       <a
         href="#"
@@ -1721,13 +1773,13 @@ footer{
         7981686569
       </a>
 
-    </div>
+    </details>
 
   </div>
 
   <div class="footer-copy">
     © 2026 Srilatha Creations. All rights reserved.
-    • Where fashion meets passion.
+
   </div>
 
 
@@ -2369,7 +2421,7 @@ function render(){
 
      <img loading="lazy" decoding="async"
       alt="${esc(p.name)}" src="${esc(p.img)}"
-      onerror="this.src='${fallbackImage(p.cat)}'"
+      onerror="this.onerror=null;this.src='${fallbackImage(p.cat)}'"
      >
 
      <span class="badge">
@@ -3827,6 +3879,12 @@ function toast(message){
 }
 
 /* START */
+const compactFooter=matchMedia("(max-width:760px)");
+function layoutFooter(){
+ document.querySelectorAll(".final-footer details").forEach(d=>d.open=!compactFooter.matches);
+}
+compactFooter.addEventListener("change",layoutFooter);
+layoutFooter();
 
 updateCart();
 updateWishlist();
