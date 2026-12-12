@@ -918,6 +918,46 @@ footer{
  .coupon-row button{padding:11px}
 }
 </style>
+<style>
+#more[hidden]{display:none}
+#more{margin:20px auto}
+#catalogStatus{text-align:center}
+.slide:not(.active){pointer-events:none;visibility:hidden}
+.product,.pinfo,.header-main>*{min-width:0}
+.product{display:flex;flex-direction:column}
+.pinfo{flex:1;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.pinfo small{margin-bottom:auto}
+.price{flex-wrap:wrap}
+.pbuttons .btn,.pbuttons button{min-height:44px;font-size:13px;padding:8px 4px;border-radius:12px}
+.drawer{height:100dvh;overflow-y:auto;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+@media(max-width:760px){
+.header-main{gap:8px;padding-block:9px;grid-template-columns:minmax(0,1fr) auto}
+.brand img{max-width:100%;object-fit:contain}
+.nav .shell{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;gap:4px}
+.nav button{flex:none;white-space:nowrap;min-height:44px;padding:9px 12px}
+.search input{min-width:0;font-size:16px}
+.search button,.iconbtn{min-width:44px;min-height:44px}
+.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pbuttons{grid-template-columns:1fr}
+.pinfo{padding:10px}
+.badge{left:5px;top:6px;font-size:8px;padding:5px}
+.heart{right:4px;top:4px;width:40px;height:40px}
+.hero h1{font-size:clamp(30px,8vw,40px)}
+.hero-card{min-height:450px}
+.slide:after{background:linear-gradient(0deg,#fff8ec 0%,rgba(255,248,236,.92) 38%,transparent 85%)}
+.hero-copy{left:16px;right:16px;top:auto;bottom:44px;transform:none}
+.floatwa{bottom:calc(12px + env(safe-area-inset-bottom));right:12px}
+#shop{scroll-margin-top:180px}
+.checkout-modal,.track-modal{padding:10px}
+.checkout-card,.track-card{padding:16px;max-height:94dvh;width:100%;border-radius:18px}
+.checkout-field input,.checkout-field textarea,.checkout-field select,.coupon-row input{font-size:16px;min-width:0;max-width:100%}
+.checkout-grid,.track-grid{grid-template-columns:minmax(0,1fr)}
+.checkout-field.full{grid-column:auto}
+.checkout,.place-order,.close-checkout{min-height:44px}
+.cartitem,.wishlistitem{overflow-wrap:anywhere}
+}
+@media(max-width:350px){.products{grid-template-columns:1fr}}
+</style>
 </head>
 
 <body>
@@ -939,17 +979,17 @@ footer{
 
   <div class="search">
    <input id="search" placeholder="Search products, jewellery, blouse works...">
-   <button onclick="render()">⌕</button>
+   <button aria-label="Search" onclick="render();fullCatalog()">⌕</button>
   </div>
 
   <div class="actions">
 
-   <button class="iconbtn" onclick="toggleWishlist()">
+   <button class="iconbtn" aria-label="Wishlist" onclick="toggleWishlist()">
     ♡
     <span id="wishlistCount" class="count">0</span>
    </button>
 
-   <button class="iconbtn" onclick="toggleCart()">
+   <button class="iconbtn" aria-label="Shopping cart" onclick="toggleCart()">
     🛍
     <span id="cartCount" class="count">0</span>
    </button>
@@ -988,7 +1028,7 @@ footer{
 
    <div class="slide active">
 
-    <img src="assets/images/hero-wedding.jpg">
+    <img fetchpriority="high" alt="" src="assets/images/hero-wedding.jpg">
 
     <div class="hero-copy">
 
@@ -1012,7 +1052,7 @@ footer{
 
    <div class="slide">
 
-    <img src="assets/images/hero-blouse.jpg">
+    <img loading="lazy" decoding="async" src="assets/images/hero-blouse.jpg">
 
     <div class="hero-copy">
 
@@ -1030,7 +1070,7 @@ footer{
 
    <div class="slide">
 
-    <img src="assets/images/hero-jewellery.jpg">
+    <img loading="lazy" decoding="async" src="assets/images/hero-jewellery.jpg">
 
     <div class="hero-copy">
 
@@ -1067,6 +1107,8 @@ footer{
   </div>
 
   <div id="products" class="products"></div>
+  <button id="more" class="btn secondary" hidden onclick="loadProducts()">Show more products</button>
+  <p id="catalogStatus" role="status"></p>
 
  </div>
 
@@ -1155,18 +1197,20 @@ footer{
 }
 
 .owner-photo{
+  align-self:center;
   border-radius:24px;
   overflow:hidden;
-  min-height:440px;
+  min-height:0;
   background:#f7dfe7;
   border:1px solid var(--line);
 }
 
 .owner-photo img{
+  display:block;
   width:100%;
-  height:100%;
-  min-height:440px;
-  object-fit:cover;
+  height:auto;
+  min-height:0;
+  object-fit:contain;
 }
 
 .owner-box{
@@ -1397,7 +1441,7 @@ footer{
     <div class="wedding">
 
       <div class="wedding-media">
-        <img
+        <img loading="lazy" decoding="async"
           src="assets/images/wedding.jpg"
           alt="Srilatha Creations Wedding Shopping"
         >
@@ -1458,7 +1502,7 @@ footer{
     <div class="owner-story">
 
       <div class="owner-photo">
-        <img
+        <img loading="lazy" decoding="async"
           src="assets/images/about-srilatha.jpg"
           alt="Srilatha Konduri - Founder and Owner"
         >
@@ -2177,7 +2221,7 @@ function renderOffers(){
 
     ${
      o.image_url
-      ? `<img src="${esc(o.image_url)}">`
+      ? `<img loading="lazy" decoding="async" src="${esc(o.image_url)}">`
       : ""
     }
 
@@ -2209,20 +2253,22 @@ ${
 
 /* PRODUCTS */
 
+let cursor=0, fetching=false, fullRequested=false, refreshPending=false;
+function fullCatalog(){fullRequested=true;if(!fetching && cursor!==null)loadProducts()}
 async function loadProducts(){
-
+ if(fetching || cursor===null)return;
+ fetching=true;
+ const full=fullRequested;
+ const more=document.getElementById("more"), status=document.getElementById("catalogStatus");
+ more.disabled=true;
+ status.textContent="Loading products…";
  try{
-
-  const response=
-   await fetch(
-    "/api/products",
-    {cache:"no-store"}
-   );
-
-  const data=
-   await response.json();
-
-  products=
+  const response=await fetch(full?"/api/products":"/api/products?before="+cursor,{cache:"no-store"});
+  if(!response.ok)throw Error();
+  const page=await response.json();
+  const data=Array.isArray(page)?page:page.items;
+  if(!Array.isArray(data))throw Error();
+  const batch=
    Array.isArray(data)
     ? data.map(p=>{
 
@@ -2276,13 +2322,20 @@ async function loadProducts(){
       })
     : [];
 
+  if(full || Array.isArray(page))products=batch;else products.push(...batch);
+  cursor=page.next??null;
+  status.textContent="";
   render();
   updateWishlist();
-
  }catch(error){
-
-  document.getElementById("products").innerHTML=
-   "<p>Unable to load products.</p>";
+  status.textContent="Unable to load products. Please retry.";
+  more.textContent="Retry";
+ }finally{
+  fetching=false;
+  more.disabled=false;
+  more.hidden=cursor===null;
+  if(refreshPending){refreshPending=false;fullRequested=true;cursor=0;loadProducts();}
+  else if(!full && fullRequested && cursor!==null)loadProducts();
  }
 }
 
@@ -2314,8 +2367,8 @@ function render(){
 
     <div class="productimg">
 
-     <img
-      src="${esc(p.img)}"
+     <img loading="lazy" decoding="async"
+      alt="${esc(p.name)}" src="${esc(p.img)}"
       onerror="this.src='${fallbackImage(p.cat)}'"
      >
 
@@ -2324,7 +2377,7 @@ function render(){
      </span>
 
      <button
-      class="heart ${wishlist.includes(p.id)?"active":""}"
+      aria-label="Save ${esc(p.name)}" class="heart ${wishlist.includes(p.id)?"active":""}"
       onclick="toggleWishlistItem(${p.id})"
      >
       ${wishlist.includes(p.id)?"♥":"♡"}
@@ -2371,11 +2424,15 @@ function render(){
    </article>
 
   `).join("");
+ const status=document.getElementById("catalogStatus");
+ if(!list.length)status.textContent=cursor===null?"No matching products.":"No matches on this page. Show more products to continue.";
+ else if(!fetching)status.textContent="";
 }
 
 function filterCat(cat,el){
 
  current=cat;
+ if(cat!=="all")fullCatalog();
 
  document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
 
@@ -2386,7 +2443,8 @@ function filterCat(cat,el){
  document.querySelector("#shop").scrollIntoView({behavior:"smooth"});
 }
 
-document.getElementById("search").addEventListener("input",render);
+let searchTimer;
+document.getElementById("search").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{render();fullCatalog()},220)});
 
 /* WISHLIST */
 
@@ -2422,7 +2480,7 @@ function updateWishlist(){
 
     <div class="wishlistitem">
 
-     <img src="${esc(p.img)}">
+     <img loading="lazy" decoding="async" src="${esc(p.img)}">
 
      <div>
       <b>${esc(p.name)}</b>
@@ -2466,6 +2524,7 @@ function toggleWishlist(force){
    ? force
    : !d.classList.contains("open");
 
+ if(open && wishlist.length)fullCatalog();
  cartD.classList.remove("open");
 
  d.classList.toggle("open",open);
@@ -2565,7 +2624,7 @@ function updateCart(){
 
     <div class="cartitem">
 
-     <img src="${esc(x.img)}">
+     <img loading="lazy" decoding="async" src="${esc(x.img)}">
 
      <div>
 
@@ -2890,7 +2949,8 @@ localStorage.setItem(
   appliedCoupon=null;
   couponDiscount=0;
 
-  await loadProducts();
+  if(fetching)refreshPending=true;
+  else{fullRequested=true;cursor=0;await loadProducts();}
 
  }catch(error){
 
@@ -3558,13 +3618,7 @@ async function verifyCustomerOtp(){
 
   closeCustomerLogin();
 
- const checkout =
-  document.getElementById("checkoutModal");
-
-if(checkout){
-  checkout.classList.add("show");
-}
-
+ if(!document.getElementById("checkoutModal").classList.contains("show"))openCustomerProfile();
 },800);
 
   }catch(error){
