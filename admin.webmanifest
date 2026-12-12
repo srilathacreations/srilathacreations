@@ -1,0 +1,6 @@
+{
+ "id":"/admin","name":"Srilatha Creations Admin","short_name":"Srilatha Admin",
+ "start_url":"/admin","scope":"/admin","display":"standalone",
+ "theme_color":"#6c1247","background_color":"#fff8ec",
+ "icons":[{"src":"/admin-192.png","sizes":"192x192","type":"image/png"},{"src":"/admin-512.png","sizes":"512x512","type":"image/png"}]
+}

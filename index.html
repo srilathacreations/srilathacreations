@@ -964,8 +964,8 @@ footer{
 
 <div class="topbar">
  <div class="shell">
-  <span>📍 Bukawada, Jagtial • Since 2008</span>
-  <span>☎ 7981686569 • 10 AM – 9 PM</span>
+  <span>📍 <span data-shop="location">Bukawada, Jagtial</span> • Since 2008</span>
+  <span>☎ <span data-shop="phone">7981686569</span> • <span data-shop="hours">10 AM – 9 PM</span></span>
  </div>
 </div>
 
@@ -1638,12 +1638,12 @@ footer{margin-top:8px}
 
           <div>
             <b>Location</b>
-            <span>Bukawada, Jagtial</span>
+            <span><span data-shop="location">Bukawada, Jagtial</span></span>
           </div>
 
           <div>
             <b>Hours</b>
-            <span>10 AM – 9 PM</span>
+            <span><span data-shop="hours">10 AM – 9 PM</span></span>
           </div>
 
         </div>
@@ -1777,9 +1777,9 @@ footer{margin-top:8px}
     <details open><summary>Visit</summary>
 
       <p>
-        Bukawada, Jagtial
+        <span data-shop="location">Bukawada, Jagtial</span>
         <br>
-        Open 10 AM – 9 PM
+        Open <span data-shop="hours">10 AM – 9 PM</span>
         <br>
         Since 2008
       </p>
@@ -3948,6 +3948,28 @@ function toast(message){
 }
 
 /* START */
+async function applyShopProfile(){
+ try{
+  const r=await fetch('/api/shop',{cache:'no-store'});
+  if(!r.ok)return;
+  const {shop}=await r.json();
+  document.querySelectorAll('[data-shop]').forEach(el=>el.textContent=shop[el.dataset.shop]);
+  document.querySelectorAll('a[href^="tel:"]').forEach(el=>{
+   el.href='tel:+91'+shop.phone;
+   if(el.textContent.trim()==='7981686569')el.textContent=shop.phone;
+  });
+  document.querySelectorAll('a[href^="https://wa.me/"]').forEach(el=>el.href='https://wa.me/91'+shop.whatsapp);
+  document.querySelectorAll('a[href^="https://www.instagram.com/"]').forEach(el=>el.href='https://www.instagram.com/'+shop.instagram+'/');
+  if(shop.description)document.querySelector('.owner-box p').textContent=shop.description;
+  if(shop.photo){
+   const image=new Image();
+   image.onload=()=>document.querySelector('.owner-photo img').src=shop.photo;
+   image.src=shop.photo;
+  }
+ }catch{/* Keep original shop information available. */}
+}
+applyShopProfile();
+
 const compactFooter=matchMedia("(max-width:760px)");
 function layoutFooter(){
  document.querySelectorAll(".final-footer details").forEach(d=>d.open=!compactFooter.matches);
