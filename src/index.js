@@ -307,12 +307,34 @@ export default {
         if (paged && (!Number.isSafeInteger(before) || before < 0)) {
           return json({error:"Invalid product cursor"}, 400);
         }
+        const clauses = ["is_active = 1"], args = [];
+        const q = (url.searchParams.get("q") || "").trim();
+        const category = url.searchParams.get("category") || "all";
+        const keys = ["blouse","maggam","jewel","saree","fabric"];
+        const index = ["blouse","maggam","jewellery","sarees","fabric"].indexOf(category);
+        if(q.length>120 || (category!=="all" && index<0)) return json({error:"Invalid filter"},400);
+        if(before && paged){clauses.push("id < ?");args.push(before)}
+        if(q){
+          clauses.push("(instr(lower(name),lower(?))>0 OR instr(lower(description),lower(?))>0)");
+          args.push(q,q);
+        }
+        if(index>=0){
+          // Match the storefront's first matching category.
+          const matches=keys.map(k=>"instr(lower(category),'"+k+"')>0");
+          matches[4]="("+matches[4]+" OR instr(lower(category),'dress material')>0)";
+          clauses.push(...matches.slice(0,index).map(sql=>"NOT ("+sql+")"),matches[index]);
+        }
+        if(url.searchParams.has("ids")){
+          const ids=url.searchParams.get("ids").split(",").map(Number);
+          if(ids.length>24 || ids.some(id=>!Number.isSafeInteger(id)||id<=0))return json({error:"Invalid product IDs"},400);
+          clauses.push("id IN ("+ids.map(()=>"?").join(",")+")");
+          args.push(...ids);
+        }
         const query = env.DB.prepare(
-          "SELECT id,name,category,description,price,sale_price,image_url,stock FROM products WHERE is_active = 1" +
-          (before && paged ? " AND id < ?" : "") +
-          " ORDER BY id DESC" + (paged ? " LIMIT 25" : "")
+          "SELECT id,name,category,description,price,sale_price,image_url,stock FROM products WHERE " +
+          clauses.join(" AND ")+" ORDER BY id DESC"+(paged ? " LIMIT 25" : "")
         );
-        const {results} = await (before && paged ? query.bind(before) : query).all();
+        const {results} = await (args.length ? query.bind(...args) : query).all();
         if (!paged) return json(results);
         return json({items:results.slice(0,24), next:results.length>24 ? results[23].id : null});
       } catch (error) {
