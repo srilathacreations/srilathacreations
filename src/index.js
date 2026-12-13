@@ -54,6 +54,39 @@ export default {
       return null;
     };
 
+    if(url.pathname==="/api/shop" && ["GET","PUT"].includes(request.method)){
+      const defaults={location:"Bukawada, Jagtial",hours:"10 AM – 9 PM",phone:"7981686569",
+        whatsapp:"7981686569",instagram:"srilatha_creations_9",photo:"",description:""};
+      if(request.method==="GET"){
+        try{
+          const row=await env.DB.prepare("SELECT details FROM storefront_profile WHERE id=1").first();
+          return json({success:true,shop:row?JSON.parse(row.details):defaults});
+        }catch(err){
+          if(/no such table.*storefront_profile/i.test(err.message))return json({success:true,shop:defaults});
+          return json({error:"Shop details unavailable"},503);
+        }
+      }
+      const denied=requireAdmin();
+      if(denied)return denied;
+      const body=await request.json().catch(()=>null);
+      if(!body || typeof body!=="object")return json({error:"Invalid details"},400);
+      const shop={};
+      for(const key of Object.keys(defaults)){
+        if(typeof body[key]!=="string")return json({error:"Missing "+key},400);
+        shop[key]=body[key].trim();
+      }
+      if(!shop.location||shop.location.length>150||!shop.hours||shop.hours.length>80||
+        shop.description.length>500||![shop.phone,shop.whatsapp].every(n=>/^[6-9][0-9]{9}$/.test(n))||
+        !/^[a-zA-Z0-9_.]{1,30}$/.test(shop.instagram)||
+        (shop.photo&&!/^\/assets\/images\/products\/[a-zA-Z0-9_-]+\.(jpg|jpeg|png|webp)$/i.test(shop.photo)))
+        return json({error:"Check public shop details and photo."},400);
+      try{
+        await env.DB.prepare("CREATE TABLE IF NOT EXISTS storefront_profile (id INTEGER PRIMARY KEY, details TEXT NOT NULL)").run();
+        await env.DB.prepare("INSERT INTO storefront_profile(id,details) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET details=excluded.details").bind(JSON.stringify(shop)).run();
+        return json({success:true,shop});
+      }catch{return json({error:"Unable to save shop details"},503)}
+    }
+
     const cleanPhone = value => {
       let digits = String(value || "").replace(/\D/g, "");
 
@@ -302,19 +335,41 @@ export default {
       request.method === "GET"
     ) {
       try {
-        const products =
-          await env.DB
-            .prepare(
-              `SELECT *
-               FROM products
-               WHERE is_active = 1
-               ORDER BY id DESC`
-            )
-            .all();
-
-        return json(
-          products.results
+        const paged = url.searchParams.has("before");
+        const before = Number(url.searchParams.get("before"));
+        if (paged && (!Number.isSafeInteger(before) || before < 0)) {
+          return json({error:"Invalid product cursor"}, 400);
+        }
+        const clauses = ["is_active = 1"], args = [];
+        const q = (url.searchParams.get("q") || "").trim();
+        const category = url.searchParams.get("category") || "all";
+        const keys = ["blouse","maggam","jewel","saree","fabric"];
+        const index = ["blouse","maggam","jewellery","sarees","fabric"].indexOf(category);
+        if(q.length>120 || (category!=="all" && index<0)) return json({error:"Invalid filter"},400);
+        if(before && paged){clauses.push("id < ?");args.push(before)}
+        if(q){
+          clauses.push("(instr(lower(name),lower(?))>0 OR instr(lower(description),lower(?))>0)");
+          args.push(q,q);
+        }
+        if(index>=0){
+          // Match the storefront's first matching category.
+          const matches=keys.map(k=>"instr(lower(category),'"+k+"')>0");
+          matches[4]="("+matches[4]+" OR instr(lower(category),'dress material')>0)";
+          clauses.push(...matches.slice(0,index).map(sql=>"NOT ("+sql+")"),matches[index]);
+        }
+        if(url.searchParams.has("ids")){
+          const ids=url.searchParams.get("ids").split(",").map(Number);
+          if(ids.length>24 || ids.some(id=>!Number.isSafeInteger(id)||id<=0))return json({error:"Invalid product IDs"},400);
+          clauses.push("id IN ("+ids.map(()=>"?").join(",")+")");
+          args.push(...ids);
+        }
+        const query = env.DB.prepare(
+          "SELECT id,name,category,description,price,sale_price,image_url,stock FROM products WHERE " +
+          clauses.join(" AND ")+" ORDER BY id DESC"+(paged ? " LIMIT 25" : "")
         );
+        const {results} = await (args.length ? query.bind(...args) : query).all();
+        if (!paged) return json(results);
+        return json({items:results.slice(0,24), next:results.length>24 ? results[23].id : null});
       } catch (error) {
         return json(
           {

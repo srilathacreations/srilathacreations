@@ -76,7 +76,7 @@ img{max-width:100%;display:block}
 .brand img{
  height:66px;
  width:230px;
- object-fit:cover;
+ object-fit:contain;
  border-radius:8px;
 }
 
@@ -277,7 +277,7 @@ img{max-width:100%;display:block}
 .slide img{
  width:100%;
  height:100%;
- object-fit:cover;
+ object-fit:contain;
 }
 
 .slide:after{
@@ -418,7 +418,7 @@ img{max-width:100%;display:block}
 .productimg img{
  width:100%;
  height:100%;
- object-fit:cover;
+ object-fit:contain;
 }
 
 .badge{
@@ -549,7 +549,7 @@ img{max-width:100%;display:block}
 .wishlistitem img{
  width:70px;
  height:78px;
- object-fit:cover;
+ object-fit:contain;
  border-radius:10px;
 }
 
@@ -917,6 +917,54 @@ footer{
  .coupon-row{flex-direction:column}
  .coupon-row button{padding:11px}
 }
+#customerLoginModal .track-card{max-width:480px;max-height:90dvh;overflow:auto}
+#customerLoginModal .checkout-head h2{font-size:26px}
+.accountModes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px}
+.accountModes button{border:1px solid #ead6df;background:#fff;color:#62394a;padding:10px 3px;border-radius:12px;font:600 12px/1.4 system-ui;cursor:pointer}
+.accountModes b{display:block;font-size:15px}
+.accountModes button[aria-pressed=true]{background:#fff1f6;border-color:#ba1760;color:#93134e}
+#customerLoginModal label{display:block;margin-top:10px}
+#customerLoginResult{font-size:14px}
+</style>
+<style>
+#more[hidden]{display:none}
+#more{margin:20px auto}
+#catalogStatus{text-align:center}
+.slide:not(.active){pointer-events:none;visibility:hidden}
+.product,.pinfo,.header-main>*{min-width:0}
+.product{display:flex;flex-direction:column}
+.pinfo{flex:1;display:flex;flex-direction:column;overflow-wrap:anywhere}
+.pinfo small{margin-bottom:auto}
+.price{flex-wrap:wrap}
+.pbuttons .btn,.pbuttons button{min-height:44px;font-size:13px;padding:8px 4px;border-radius:12px}
+.drawer{height:100dvh;overflow-y:auto;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+@media(max-width:760px){
+.header-main{gap:8px;padding-block:9px;grid-template-columns:minmax(0,1fr) auto}
+.brand img{max-width:100%;object-fit:contain}
+.nav .shell{justify-content:flex-start;overflow-x:auto;flex-wrap:nowrap;gap:4px}
+.nav button{flex:none;white-space:nowrap;min-height:44px;padding:9px 12px}
+.search input{min-width:0;font-size:16px}
+.search button,.iconbtn{min-width:44px;min-height:44px}
+.products{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pbuttons{grid-template-columns:1fr}
+.pinfo{padding:10px}
+.badge{left:5px;top:6px;font-size:8px;padding:5px}
+.heart{right:4px;top:4px;width:40px;height:40px}
+.hero h1{font-size:clamp(30px,8vw,40px)}
+.hero-card{min-height:450px}
+.slide:after{background:linear-gradient(0deg,#fff8ec 0%,rgba(255,248,236,.92) 38%,transparent 85%)}
+.hero-copy{left:16px;right:16px;top:auto;bottom:44px;transform:none}
+.floatwa{bottom:calc(12px + env(safe-area-inset-bottom));right:12px}
+#shop{scroll-margin-top:180px}
+.checkout-modal,.track-modal{padding:10px}
+.checkout-card,.track-card{padding:16px;max-height:94dvh;width:100%;border-radius:18px}
+.checkout-field input,.checkout-field textarea,.checkout-field select,.coupon-row input{font-size:16px;min-width:0;max-width:100%}
+.checkout-grid,.track-grid{grid-template-columns:minmax(0,1fr)}
+.checkout-field.full{grid-column:auto}
+.checkout,.place-order,.close-checkout{min-height:44px}
+.cartitem,.wishlistitem{overflow-wrap:anywhere}
+}
+@media(max-width:350px){.products{grid-template-columns:1fr}}
 </style>
 </head>
 
@@ -924,8 +972,8 @@ footer{
 
 <div class="topbar">
  <div class="shell">
-  <span>📍 Bukawada, Jagtial • Since 2008</span>
-  <span>☎ 7981686569 • 10 AM – 9 PM</span>
+  <span>📍 <span data-shop="location">Bukawada, Jagtial</span> • Since 2008</span>
+  <span>☎ <span data-shop="phone">7981686569</span> • <span data-shop="hours">10 AM – 9 PM</span></span>
  </div>
 </div>
 
@@ -937,19 +985,20 @@ footer{
    <img src="assets/images/srilatha-logo-new.png" alt="Srilatha Creations">
   </a>
 
-  <div class="search">
-   <input id="search" placeholder="Search products, jewellery, blouse works...">
-   <button onclick="render()">⌕</button>
+  <div class="search" id="searchBox">
+   <input id="search" maxlength="120" placeholder="Search products, jewellery, blouse works...">
+   <button aria-label="Search" onclick="searchCatalog()">⌕</button>
   </div>
 
   <div class="actions">
+   <button class="iconbtn search-toggle" aria-label="Toggle search" aria-expanded="false" aria-controls="searchBox" onclick="const box=document.getElementById('searchBox');const show=box.classList.toggle('expanded');this.setAttribute('aria-expanded',show);if(show)document.getElementById('search').focus()"><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none"><circle cx="10" cy="10" r="7"/><path d="M15 15l6 6"/></svg></button>
 
-   <button class="iconbtn" onclick="toggleWishlist()">
+   <button class="iconbtn" aria-label="Wishlist" onclick="toggleWishlist()">
     ♡
     <span id="wishlistCount" class="count">0</span>
    </button>
 
-   <button class="iconbtn" onclick="toggleCart()">
+   <button class="iconbtn" aria-label="Shopping cart" onclick="toggleCart()">
     🛍
     <span id="cartCount" class="count">0</span>
    </button>
@@ -988,7 +1037,7 @@ footer{
 
    <div class="slide active">
 
-    <img src="assets/images/hero-wedding.jpg">
+    <img fetchpriority="high" alt="" src="assets/images/wedding.jpg">
 
     <div class="hero-copy">
 
@@ -1012,7 +1061,7 @@ footer{
 
    <div class="slide">
 
-    <img src="assets/images/hero-blouse.jpg">
+    <img loading="lazy" decoding="async" src="assets/images/hero-blouse.jpg">
 
     <div class="hero-copy">
 
@@ -1030,7 +1079,7 @@ footer{
 
    <div class="slide">
 
-    <img src="assets/images/hero-jewellery.jpg">
+    <img loading="lazy" decoding="async" src="assets/images/hero-jewellery.jpg">
 
     <div class="hero-copy">
 
@@ -1043,9 +1092,9 @@ footer{
    </div>
 
    <div class="dots">
-    <span class="dot active" onclick="goSlide(0)"></span>
-    <span class="dot" onclick="goSlide(1)"></span>
-    <span class="dot" onclick="goSlide(2)"></span>
+    <button type="button" class="dot active" aria-label="Wedding collection" onclick="goSlide(0)"></button>
+    <button type="button" class="dot" aria-label="Designer blouses" onclick="goSlide(1)"></button>
+    <button type="button" class="dot" aria-label="Jewellery collection" onclick="goSlide(2)"></button>
    </div>
 
   </div>
@@ -1067,6 +1116,8 @@ footer{
   </div>
 
   <div id="products" class="products"></div>
+  <button id="more" class="btn secondary" hidden onclick="loadProducts()">Show more products</button>
+  <p id="catalogStatus" role="status"></p>
 
  </div>
 
@@ -1094,15 +1145,16 @@ footer{
 }
 
 .wedding-media{
-  min-height:430px;
+  min-height:0;
+  align-self:center;
   overflow:hidden;
 }
 
 .wedding-media img{
   width:100%;
-  height:100%;
-  min-height:430px;
-  object-fit:cover;
+  height:auto;
+  display:block;
+  object-fit:contain;
 }
 
 .weddingcopy{
@@ -1155,18 +1207,20 @@ footer{
 }
 
 .owner-photo{
+  align-self:center;
   border-radius:24px;
   overflow:hidden;
-  min-height:440px;
+  min-height:0;
   background:#f7dfe7;
   border:1px solid var(--line);
 }
 
 .owner-photo img{
+  display:block;
   width:100%;
-  height:100%;
-  min-height:440px;
-  object-fit:cover;
+  height:auto;
+  min-height:0;
+  object-fit:contain;
 }
 
 .owner-box{
@@ -1386,6 +1440,140 @@ footer{
     width:220px;
   }
 }
+
+/* Full-frame collections and compact navigation */
+.hero-card{display:grid;min-height:0;background:#fff6ed;border-radius:18px}
+.hero-card .slide{position:static;grid-area:1/1;display:grid;grid-template-columns:42% 58%;align-items:center;min-width:0;transition:opacity .35s}
+.slide:after{display:none}
+.slide img{grid-area:1/2;align-self:center;height:auto;max-height:510px;display:block;border-radius:0}
+.hero-card .hero-copy{position:static;transform:none;padding:30px 8% 52px;grid-area:1/1;max-width:none}
+.hero h1{font-size:clamp(30px,3.5vw,52px)}
+.dots{bottom:15px;left:3.4%;align-items:center}
+.dot{background:#dec2cb;border:none;padding:0}
+.dot.active{background:var(--pink)}
+.productimg{display:grid;grid-template-columns:1fr auto;grid-template-rows:minmax(0,1fr) 42px;align-items:center;aspect-ratio:4/5;background:white}
+.productimg img{grid-area:1/1/2/3;min-height:0;display:block;border-radius:0}
+.productimg .heart,.productimg .badge{position:static;justify-self:start;margin:0 5px}
+.productimg .badge{background:#fff2f6;white-space:nowrap}
+.productimg .heart{background:#fff2f6}
+.productimg .heart.active{background:var(--pink)}
+.offer-banner img{height:auto;aspect-ratio:auto;border-radius:0}
+.final-footer{padding-block:24px 18px;gap:18px}
+.final-footer summary{font-weight:700;color:#ffd78c;list-style:none;margin-bottom:8px;cursor:pointer}
+.final-footer summary::-webkit-details-marker{display:none}
+.footer-copy{padding:12px 52px}
+@media(max-width:960px){
+.header-main{padding-inline:12px}
+.nav .shell{justify-content:flex-start}
+.brand img{height:42px;width:150px}
+.hero-card .slide{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr;align-items:start}
+.slide img{grid-area:1/1;width:100%;height:auto;max-height:45vh}
+.hero-card .hero-copy{grid-area:2/1;padding:14px 16px 39px;align-self:start}
+.hero h1{font-size:clamp(24px,6.5vw,32px);line-height:1.08;margin:6px 0}
+.hero p{font-size:13px;line-height:1.4;margin:6px 0}
+.hero .btnrow{margin-top:10px}
+.hero .btn{padding:10px 16px}
+.dots{left:16px;bottom:14px}
+.wedding-media{min-height:0}
+.wedding-media img{height:auto;min-height:0;border-radius:0}
+}
+@media(max-width:760px){
+.header-main{padding-block:5px;gap:5px}
+.nav .shell{padding:2px 8px}
+#offersContainer{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:0;gap:12px}
+#offersContainer .offer-banner{flex:0 0 100%;scroll-snap-align:start;min-width:0;border-radius:14px}
+.offer-content{flex-wrap:wrap}
+.hero{padding-top:10px}
+footer{margin-top:16px}
+.final-footer{grid-template-columns:1fr;gap:0;padding:16px 18px 0}
+.final-footer>div:first-child{text-align:center;padding-bottom:12px}
+.final-footer>div:first-child p{line-height:1.5}
+.final-footer>div:first-child br{display:none}
+.footer-brand-logo{width:155px;margin:0 auto 6px;display:block}
+.final-footer details{border-top:1px solid #ffffff30}
+.final-footer summary{display:flex;align-items:center;justify-content:space-between;min-height:44px;margin:0;font-size:14px;padding-right:46px}
+.final-footer summary:after{content:'+';font-size:20px;font-weight:400}
+.final-footer details[open] summary:after{content:'−'}
+.final-footer details a{display:flex;align-items:center;min-height:40px;font-size:14px}
+.final-footer details p{padding:0 0 12px;font-size:14px}
+.footer-copy{font-size:10px;padding:12px 48px 16px}
+.floatwa{width:40px;height:40px;bottom:8px;right:8px}
+}
+
+.search-toggle{display:none}
+.productimg{aspect-ratio:1;display:block;border-radius:0}
+.item-title,.item-meta{display:flex;align-items:center;justify-content:space-between;gap:3px}
+.item-title h3{margin:0;line-height:1.2}
+.item-title .heart,.item-meta .badge{position:static;flex:none}
+.item-title .heart{border:1px solid var(--line);width:36px;height:36px}
+.item-meta{margin-top:auto;flex-wrap:wrap-reverse}
+.item-meta .price{order:-1;margin:0;gap:4px}
+.item-meta .badge{background:transparent;padding:0;font-size:9px}
+.pinfo small{margin:2px 0 4px;line-height:1.3}
+@media(max-width:760px){
+.topbar,.header-main .search:not(.expanded),.final-footer>div:first-child p{display:none}
+.header-main{padding:7px 10px;gap:4px}
+.brand img{display:block;height:36px;width:136px}
+.header-main .actions{gap:6px}
+.header-main .iconbtn{display:grid;place-items:center;width:38px;height:38px;min-width:38px;min-height:38px}
+.nav .shell{padding:0 8px;gap:2px;scrollbar-width:none}
+.nav button{min-height:36px;padding:6px 9px;font-size:12px}
+#shop{scroll-margin-top:100px}
+.header:has(.expanded)~main #shop{scroll-margin-top:150px}
+.products{gap:9px}
+.product{border-radius:12px}
+.pinfo{padding:2px 7px 7px;gap:2px}
+.item-title h3{font-size:13px}
+.item-title .heart{background:#fff4f7;color:var(--pink);border:0}
+.item-title .heart.active{background:var(--pink);color:white}
+.item-meta .price b{font-size:14px}
+.item-meta .badge{font-size:8px;letter-spacing:0}
+.pinfo small{font-size:11px}
+.pbuttons{display:grid;grid-template-columns:1.1fr 1fr;gap:4px;margin-top:4px}
+.pbuttons button{min-height:38px;font-size:11px;line-height:1.1;padding:5px 1px;border-radius:8px}
+footer{margin-top:8px}
+.final-footer{padding:8px 14px 0}
+.final-footer>div:first-child{padding-bottom:5px}
+.footer-brand-logo{width:114px;margin:0 auto}
+.footer-copy{padding:8px 48px 10px}
+.final-footer summary{min-height:36px;font-size:13px}
+}
+
+@media(max-width:760px){
+ .owner-box{padding:17px 14px}
+ .owner-box h2{font-size:27px;margin:5px 0 9px}
+ .owner-box p{font-size:14px;line-height:1.5;margin-bottom:9px;overflow-wrap:anywhere}
+ .owner-info{grid-template-columns:0.75fr 1.55fr 1.2fr;gap:0;margin-top:4px;padding:9px 0;background:#fff7fa;border-radius:10px}
+ .owner-info>div{border:0;background:none;border-radius:0;padding:0 4px;text-align:center;min-width:0;overflow-wrap:anywhere;line-height:1.25}
+ .owner-info>div+div{border-left:1px solid #efd2df}
+ .owner-info b{color:#65153e;font-size:12px;margin-bottom:4px}
+ .owner-info span{display:block;font-size:12px;color:#59424e}
+}
+
+/* Boutique product cards */
+#products .product{background:#fff2ed;border-color:#edd0cb}
+#products .productimg{
+ aspect-ratio:5/4;
+ background-color:#fbe3df;
+ background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2244%22%20height%3D%2236%22%20viewBox%3D%220%200%2044%2036%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23b68046%22%20stroke-opacity%3D%22.33%22%20stroke-width%3D%22.72%22%3E%3Cpath%20d%3D%22M22%2010Q27%2015%2022%2018Q17%2015%2022%2010ZM22%2026Q27%2021%2022%2018Q17%2021%2022%2026ZM14%2018Q19%2013%2022%2018Q19%2023%2014%2018ZM30%2018Q25%2013%2022%2018Q25%2023%2030%2018Z%22%2F%3E%3Cpath%20d%3D%22M0%2018Q11%2018%2011%200M0%2018Q11%2018%2011%2036M44%2018Q33%2018%2033%200M44%2018Q33%2018%2033%2036%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23b17a3a%22%20opacity%3D%22.38%22%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%2218%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%220%22%20cy%3D%2218%22%20r%3D%221.4%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2218%22%20r%3D%221.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"),linear-gradient(120deg,#f9dce0,#ffedd6);
+ border-bottom:1px solid #edcfbf;
+}
+#products .productimg img{display:block;background:transparent;object-fit:contain}
+#products .pinfo{
+ background-color:#fff5eb;
+ background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%2244%22%20height%3D%2236%22%20viewBox%3D%220%200%2044%2036%22%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%23b68046%22%20stroke-opacity%3D%22.12%22%20stroke-width%3D%22.72%22%3E%3Cpath%20d%3D%22M22%2010Q27%2015%2022%2018Q17%2015%2022%2010ZM22%2026Q27%2021%2022%2018Q17%2021%2022%2026ZM14%2018Q19%2013%2022%2018Q19%2023%2014%2018ZM30%2018Q25%2013%2022%2018Q25%2023%2030%2018Z%22%2F%3E%3Cpath%20d%3D%22M0%2018Q11%2018%2011%200M0%2018Q11%2018%2011%2036M44%2018Q33%2018%2033%200M44%2018Q33%2018%2033%2036%22%20opacity%3D%22.4%22%2F%3E%3C%2Fg%3E%3Cg%20fill%3D%22%23b17a3a%22%20opacity%3D%22.12%22%3E%3Ccircle%20cx%3D%2222%22%20cy%3D%2218%22%20r%3D%221.5%22%2F%3E%3Ccircle%20cx%3D%220%22%20cy%3D%2218%22%20r%3D%221.4%22%2F%3E%3Ccircle%20cx%3D%2244%22%20cy%3D%2218%22%20r%3D%221.4%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E"),linear-gradient(135deg,#fff6e7 0%,#fff0eb 50%,#fce7ee 100%);
+ background-size:38px 31px,100% 100%;
+ background-position:center top;
+}
+#products .pinfo small{color:#694957}
+#products .heart:not(.active){background:#ffe0e8;color:#ad1756}
+#products .add{background:#fff6f0;color:#af1255}
+#products .badge{color:#9b174c}
+#products .item-meta{padding-block:4px}
+#products .item-meta .price b{color:#63173a;font-weight:800}
+#products .item-meta .price del{color:#695f5b;text-decoration:line-through}
+#products .item-meta .badge.available{color:#145b37}
+
 </style>
 
 
@@ -1397,7 +1585,7 @@ footer{
     <div class="wedding">
 
       <div class="wedding-media">
-        <img
+        <img loading="lazy" decoding="async"
           src="assets/images/wedding.jpg"
           alt="Srilatha Creations Wedding Shopping"
         >
@@ -1458,7 +1646,7 @@ footer{
     <div class="owner-story">
 
       <div class="owner-photo">
-        <img
+        <img loading="lazy" decoding="async"
           src="assets/images/about-srilatha.jpg"
           alt="Srilatha Konduri - Founder and Owner"
         >
@@ -1494,12 +1682,12 @@ footer{
 
           <div>
             <b>Location</b>
-            <span>Bukawada, Jagtial</span>
+            <span><span data-shop="location">Bukawada, Jagtial</span></span>
           </div>
 
           <div>
             <b>Hours</b>
-            <span>10 AM – 9 PM</span>
+            <span><span data-shop="hours">10 AM – 9 PM</span></span>
           </div>
 
         </div>
@@ -1603,16 +1791,13 @@ footer{
 
       <p>
         Boutique • Fashion • Jewellery • Embroidery
-        <br>
-        Where fashion meets passion.
+
       </p>
 
     </div>
 
 
-    <div>
-
-      <h4>Shop</h4>
+    <details open><summary>Shop</summary>
 
       <a href="#shop">
         Featured Collection
@@ -1630,27 +1815,23 @@ footer{
         Sarees
       </a>
 
-    </div>
+    </details>
 
 
-    <div>
-
-      <h4>Visit</h4>
+    <details open><summary>Visit</summary>
 
       <p>
-        Bukawada, Jagtial
+        <span data-shop="location">Bukawada, Jagtial</span>
         <br>
-        Open 10 AM – 9 PM
+        Open <span data-shop="hours">10 AM – 9 PM</span>
         <br>
         Since 2008
       </p>
 
-    </div>
+    </details>
 
 
-    <div>
-
-      <h4>Support</h4>
+    <details open><summary>Support</summary>
 
       <a
         href="#"
@@ -1677,13 +1858,13 @@ footer{
         7981686569
       </a>
 
-    </div>
+    </details>
 
   </div>
 
   <div class="footer-copy">
     © 2026 Srilatha Creations. All rights reserved.
-    • Where fashion meets passion.
+
   </div>
 
 
@@ -1920,7 +2101,7 @@ footer{
   <div class="track-card">
 
     <div class="checkout-head">
-      <h2>Login / My Account</h2>
+      <h2>My Account</h2>
 
       <button
         class="close-checkout"
@@ -1928,58 +2109,22 @@ footer{
       >×</button>
     </div>
 
-   <div id="customerLoginStep1">
-
+   <form id="customerLoginStep1" onsubmit="event.preventDefault();requestCustomerOtp()">
+  <div class="accountModes" role="group" aria-label="Account options">
+    <button type="button" aria-pressed="true" onclick="setCustomerMode(false)">Existing Customer<b>Login</b></button>
+    <button type="button" aria-pressed="false" onclick="setCustomerMode(true)">New Customer<b>Create Account</b></button>
+  </div>
   <div class="checkout-field">
-    <label>Email Address *</label>
-    <input
-      id="customerLoginEmail"
-      type="email"
-      placeholder="Enter your email address"
-    >
+    <label for="customerLoginEmail" id="accountEmailLabel">Registered Email *</label>
+    <input id="customerLoginEmail" type="email" autocomplete="email" placeholder="Enter your email address" required>
   </div>
-
-  <div
-    style="
-      margin:12px 0 8px;
-      font-size:12px;
-      color:#745e69;
-    "
-  >
-    New customer? Enter your name and mobile number below.
-    Existing customers can leave these two fields blank.
+  <div id="registrationFields" hidden>
+    <div class="checkout-field"><label for="customerLoginName">Full Name *</label><input id="customerLoginName" autocomplete="name" disabled></div>
+    <div class="checkout-field"><label for="customerLoginPhone">Mobile Number *</label><input id="customerLoginPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10-digit mobile number" disabled></div>
   </div>
-
-  <div class="checkout-field">
-    <label>Name <span style="font-weight:400">(New customers only)</span></label>
-    <input
-      id="customerLoginName"
-      type="text"
-      placeholder="Enter your name"
-    >
-  </div>
-
-  <div class="checkout-field">
-    <label>Mobile Number <span style="font-weight:400">(New customers only)</span></label>
-    <input
-      id="customerLoginPhone"
-      type="tel"
-      inputmode="numeric"
-      maxlength="10"
-      placeholder="Enter 10-digit mobile number"
-    >
-  </div>
-
-  <button
-    class="place-order"
-    onclick="requestCustomerOtp()"
-  >
-    Send OTP
-  </button>
-
-</div>
-
-    <div
+  <button class="place-order" id="sendCustomerCode" type="submit">Send Login OTP</button>
+</form>
+<div
       id="customerLoginStep2"
       style="display:none"
     >
@@ -1987,7 +2132,7 @@ footer{
       <div class="checkout-field">
         <label>6-Digit OTP *</label>
         <input
-          id="customerLoginOtp"
+          id="customerLoginOtp" autocomplete="one-time-code"
           type="text"
           inputmode="numeric"
           maxlength="6"
@@ -1999,13 +2144,13 @@ footer{
         class="place-order"
         onclick="verifyCustomerOtp()"
       >
-        Verify & Login
+        Verify & Continue
       </button>
-
+      <button type="button" style="margin-top:12px;padding:10px;background:white;color:#921047;border:0;cursor:pointer" onclick="setCustomerMode(!document.getElementById('registrationFields').hidden)">Back to details</button>
     </div>
 
     <div
-      id="customerLoginResult"
+      id="customerLoginResult" role="status"
       style="margin-top:14px"
     ></div>
 
@@ -2177,7 +2322,7 @@ function renderOffers(){
 
     ${
      o.image_url
-      ? `<img src="${esc(o.image_url)}">`
+      ? `<img loading="lazy" decoding="async" src="${esc(o.image_url)}">`
       : ""
     }
 
@@ -2209,20 +2354,9 @@ ${
 
 /* PRODUCTS */
 
-async function loadProducts(){
-
- try{
-
-  const response=
-   await fetch(
-    "/api/products",
-    {cache:"no-store"}
-   );
-
-  const data=
-   await response.json();
-
-  products=
+const byId=new Map();
+function mapProducts(data){
+  return (
    Array.isArray(data)
     ? data.map(p=>{
 
@@ -2274,15 +2408,57 @@ async function loadProducts(){
        };
 
       })
-    : [];
+    : []);
 
+}
+let cursor=0, fetching=false, requestId=0;
+async function loadProducts(reset=false){
+ if(reset){cursor=0;products=[];document.getElementById("products").innerHTML=""}
+ else if(fetching || cursor===null)return;
+ const id=++requestId;
+ fetching=true;
+ const more=document.getElementById("more"), status=document.getElementById("catalogStatus");
+ more.disabled=true;
+ more.textContent="Show more products";
+ status.textContent="Loading products…";
+ try{
+  const q=document.getElementById("search").value.trim();
+  const response=await fetch("/api/products?before="+cursor+"&category="+encodeURIComponent(current)+"&q="+encodeURIComponent(q),{cache:"no-store"});
+  if(!response.ok)throw Error();
+  const page=await response.json();
+  if(id!==requestId)return;
+  if(!Array.isArray(page.items))throw Error();
+  const batch=mapProducts(page.items);
+  batch.forEach(p=>byId.set(p.id,p));
+  products.push(...batch);
+  cursor=page.next??null;
+  status.textContent="";
   render();
   updateWishlist();
-
  }catch(error){
-
-  document.getElementById("products").innerHTML=
-   "<p>Unable to load products.</p>";
+  if(id!==requestId)return;
+  status.textContent="Unable to load products. Please retry.";
+  more.textContent="Retry";
+ }finally{
+  if(id===requestId){
+   fetching=false;
+   more.disabled=false;
+   more.hidden=cursor===null;
+  }
+ }
+}
+async function loadSavedProducts(){
+ const ids=wishlist.filter(id=>!byId.has(id));
+ try{
+  for(let start=0;start<ids.length;start+=24){
+   const response=await fetch("/api/products?before=0&ids="+ids.slice(start,start+24).join(","),{cache:"no-store"});
+   if(!response.ok)throw Error();
+   const page=await response.json();
+   mapProducts(page.items).forEach(p=>byId.set(p.id,p));
+  }
+  updateWishlist();
+ }catch{
+  document.getElementById("wishlistItems").insertAdjacentHTML("beforeend","<p>Some saved items could not load. Reopen to retry.</p>");
  }
 }
 
@@ -2291,7 +2467,7 @@ function render(){
  const q=
   (
    document.getElementById("search").value||""
-  ).toLowerCase();
+  ).trim().toLowerCase();
 
  const list=
   products.filter(p=>
@@ -2314,31 +2490,33 @@ function render(){
 
     <div class="productimg">
 
-     <img
-      src="${esc(p.img)}"
-      onerror="this.src='${fallbackImage(p.cat)}'"
+     <img loading="lazy" decoding="async"
+      alt="${esc(p.name)}" src="${esc(p.img)}"
+      onerror="this.onerror=null;this.src='${fallbackImage(p.cat)}'"
      >
-
-     <span class="badge">
-      ${p.stock>0?"IN STOCK":"OUT OF STOCK"}
-     </span>
-
-     <button
-      class="heart ${wishlist.includes(p.id)?"active":""}"
-      onclick="toggleWishlistItem(${p.id})"
-     >
-      ${wishlist.includes(p.id)?"♥":"♡"}
-     </button>
 
     </div>
 
     <div class="pinfo">
 
-     <h3>${esc(p.name)}</h3>
+     <div class="item-title"><h3>${esc(p.name)}</h3>
+     <button
+      aria-label="Save ${esc(p.name)}" class="heart ${wishlist.includes(p.id)?"active":""}"
+      onclick="toggleWishlistItem(${p.id})"
+     >
+      ${wishlist.includes(p.id)?"♥":"♡"}
+     </button>
 
-     <small>${esc(p.description)}</small>
+</div>
 
-     <div class="price">
+     ${p.description.trim() && p.description.trim().toLowerCase()!==p.name.trim().toLowerCase()?'<small>'+esc(p.description)+'</small>':''}
+
+     <div class="item-meta">
+      <span class="badge ${p.stock>0?'available':'unavailable'}">
+      ${p.stock>0?"IN STOCK":"OUT OF STOCK"}
+     </span>
+
+<div class="price">
 
       <b>${money(p.price)}</b>
 
@@ -2346,7 +2524,7 @@ function render(){
 
      </div>
 
-     <div class="pbuttons">
+     </div><div class="pbuttons">
 
       <button
        class="add"
@@ -2371,22 +2549,32 @@ function render(){
    </article>
 
   `).join("");
+ const status=document.getElementById("catalogStatus");
+ if(!list.length)status.textContent=cursor===null?"No matching products.":"No matches on this page. Show more products to continue.";
+ else if(!fetching)status.textContent="";
 }
 
 function filterCat(cat,el){
 
  current=cat;
+ clearTimeout(searchTimer);
 
  document.querySelectorAll(".nav button").forEach(b=>b.classList.remove("active"));
 
  if(el)el.classList.add("active");
 
- render();
+ loadProducts(true);
 
  document.querySelector("#shop").scrollIntoView({behavior:"smooth"});
 }
 
-document.getElementById("search").addEventListener("input",render);
+let searchTimer;
+function searchCatalog(){
+ clearTimeout(searchTimer);
+ loadProducts(true);
+ document.querySelector("#shop").scrollIntoView({behavior:"smooth"});
+}
+document.getElementById("search").addEventListener("input",()=>{clearTimeout(searchTimer);searchTimer=setTimeout(()=>{searchCatalog()},220)});
 
 /* WISHLIST */
 
@@ -2413,7 +2601,7 @@ function updateWishlist(){
 
  const items=
   wishlist
-   .map(id=>products.find(p=>p.id===id))
+   .map(id=>byId.get(id))
    .filter(Boolean);
 
  document.getElementById("wishlistItems").innerHTML=
@@ -2422,7 +2610,7 @@ function updateWishlist(){
 
     <div class="wishlistitem">
 
-     <img src="${esc(p.img)}">
+     <img loading="lazy" decoding="async" src="${esc(p.img)}">
 
      <div>
       <b>${esc(p.name)}</b>
@@ -2466,6 +2654,7 @@ function toggleWishlist(force){
    ? force
    : !d.classList.contains("open");
 
+ if(open && wishlist.length)loadSavedProducts();
  cartD.classList.remove("open");
 
  d.classList.toggle("open",open);
@@ -2482,7 +2671,7 @@ function saveCart(){
 function addCart(id){
 
  const p=
-  products.find(x=>x.id===id);
+  byId.get(id);
 
  if(!p||p.stock<=0)return;
 
@@ -2565,7 +2754,7 @@ function updateCart(){
 
     <div class="cartitem">
 
-     <img src="${esc(x.img)}">
+     <img loading="lazy" decoding="async" src="${esc(x.img)}">
 
      <div>
 
@@ -2890,7 +3079,8 @@ localStorage.setItem(
   appliedCoupon=null;
   couponDiscount=0;
 
-  await loadProducts();
+  byId.clear();
+  await loadProducts(true);
 
  }catch(error){
 
@@ -2908,6 +3098,25 @@ function finishOrder(){
 }
 /* CUSTOMER LOGIN */
 
+let customerModeVersion=0;
+function setCustomerMode(create){
+  customerModeVersion++;
+  const field=id=>document.getElementById(id);
+  field("registrationFields").hidden=!create;
+  for(const input of field("registrationFields").querySelectorAll("input")){
+    input.disabled=!create;
+    input.required=create;
+  }
+  document.querySelectorAll("#customerLoginModal .accountModes button").forEach((btn,i)=>btn.setAttribute("aria-pressed",String(i===Number(create))));
+  field("accountEmailLabel").textContent=create?"Email Address *":"Registered Email *";
+  field("sendCustomerCode").textContent=create?"Send Registration OTP":"Send Login OTP";
+  field("sendCustomerCode").disabled=false;
+  field("customerLoginEmail").readOnly=false;
+  field("customerLoginStep1").style.display="block";
+  field("customerLoginStep2").style.display="none";
+  field("customerLoginOtp").value="";
+  field("customerLoginResult").textContent="";
+}
 function openCustomerLogin(){
 
   const token =
@@ -2929,20 +3138,10 @@ function openCustomerLogin(){
   document
     .getElementById("customerLoginModal")
     .classList.add("show");
-
-  document
-    .getElementById("customerLoginStep1")
-    .style.display = "block";
-
-  document
-    .getElementById("customerLoginStep2")
-    .style.display = "none";
-
-  document
-    .getElementById("customerLoginResult")
-    .innerHTML = "";
+  setCustomerMode(false);
 }
 function closeCustomerLogin(){
+  customerModeVersion++;
 
   document
     .getElementById("customerLoginModal")
@@ -3393,12 +3592,14 @@ async function requestCustomerOtp(){
     .trim()
     .toLowerCase();
 
-  const name = document
+  const version=customerModeVersion;
+  const create=!document.getElementById("registrationFields").hidden;
+  const name = !create ? "" : document
     .getElementById("customerLoginName")
     .value
     .trim();
 
-  let phone = document
+  let phone = !create ? "" : document
     .getElementById("customerLoginPhone")
     .value
     .replace(/\D/g,"");
@@ -3417,7 +3618,7 @@ async function requestCustomerOtp(){
     return;
   }
 
-  if(name || phone){
+  if(create){
 
     if(!name){
       result.innerHTML =
@@ -3440,7 +3641,11 @@ async function requestCustomerOtp(){
     }
   }
 
-  result.innerHTML = "Sending OTP...";
+  const send=document.getElementById("sendCustomerCode");
+  if(send.disabled)return;
+  send.disabled=true;
+  document.getElementById("customerLoginEmail").readOnly=true;
+  result.textContent="Sending OTP...";
 
   try{
 
@@ -3461,7 +3666,12 @@ async function requestCustomerOtp(){
 
     const data = await response.json();
 
+    if(version!==customerModeVersion)return;
     if(!response.ok || !data.success){
+      if(!create && data.error==="Enter your name for new customer registration"){
+        result.textContent="No account found for this email. Check your registered email or select New Customer to create an account.";
+        return;
+      }
       throw new Error(
         data.error || "Unable to send OTP"
       );
@@ -3481,14 +3691,21 @@ async function requestCustomerOtp(){
       </div>`;
 
   }catch(error){
+    if(version!==customerModeVersion)return;
 
     result.innerHTML =
       `<div style="color:#b21849">
         ${esc(error.message)}
       </div>`;
+  }finally{
+    if(version===customerModeVersion){
+      send.disabled=false;
+      document.getElementById("customerLoginEmail").readOnly=false;
+    }
   }
 }
 async function verifyCustomerOtp(){
+  const version=customerModeVersion;
   const email = document
     .getElementById("customerLoginEmail")
     .value
@@ -3537,6 +3754,7 @@ async function verifyCustomerOtp(){
       );
     }
 
+    if(version!==customerModeVersion)return;
     localStorage.setItem(
       "srilatha_customer_token",
       data.token
@@ -3555,16 +3773,10 @@ async function verifyCustomerOtp(){
       </div>`;
 
     setTimeout(()=>{
-
+  if(version!==customerModeVersion)return;
   closeCustomerLogin();
 
- const checkout =
-  document.getElementById("checkoutModal");
-
-if(checkout){
-  checkout.classList.add("show");
-}
-
+ if(!document.getElementById("checkoutModal").classList.contains("show"))openCustomerProfile();
 },800);
 
   }catch(error){
@@ -3773,6 +3985,34 @@ function toast(message){
 }
 
 /* START */
+async function applyShopProfile(){
+ try{
+  const r=await fetch('/api/shop',{cache:'no-store'});
+  if(!r.ok)return;
+  const {shop}=await r.json();
+  document.querySelectorAll('[data-shop]').forEach(el=>el.textContent=shop[el.dataset.shop]);
+  document.querySelectorAll('a[href^="tel:"]').forEach(el=>{
+   el.href='tel:+91'+shop.phone;
+   if(el.textContent.trim()==='7981686569')el.textContent=shop.phone;
+  });
+  document.querySelectorAll('a[href^="https://wa.me/"]').forEach(el=>el.href='https://wa.me/91'+shop.whatsapp);
+  document.querySelectorAll('a[href^="https://www.instagram.com/"]').forEach(el=>el.href='https://www.instagram.com/'+shop.instagram+'/');
+  if(shop.description)document.querySelector('.owner-box p').textContent=shop.description;
+  if(shop.photo){
+   const image=new Image();
+   image.onload=()=>document.querySelector('.owner-photo img').src=shop.photo;
+   image.src=shop.photo;
+  }
+ }catch{/* Keep original shop information available. */}
+}
+applyShopProfile();
+
+const compactFooter=matchMedia("(max-width:760px)");
+function layoutFooter(){
+ document.querySelectorAll(".final-footer details").forEach(d=>d.open=!compactFooter.matches);
+}
+compactFooter.addEventListener("change",layoutFooter);
+layoutFooter();
 
 updateCart();
 updateWishlist();
@@ -3783,3 +4023,4 @@ loadOffers();
 
 </body>
 </html>
+

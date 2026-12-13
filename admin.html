@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="manifest" href="/admin.webmanifest">
+<link rel="apple-touch-icon" href="/admin-full-192.png">
+<meta name="apple-mobile-web-app-title" content="Srilatha Admin">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#6c1247">
+<meta name="robots" content="noindex,nofollow">
 <title>Srilatha Creations | Admin Dashboard</title>
 
 <style>
@@ -259,14 +265,39 @@ th{
  .formgrid,.details{grid-template-columns:1fr}
  .formgrid .full,.detail.full{grid-column:auto}
 }
+
+.login{margin:clamp(14px,7vh,70px) auto;text-align:center}
+.login .field{text-align:left}
+.login img{display:block;width:min(218px,100%);height:auto;object-fit:contain;margin:0 auto 14px;border-radius:0}
+.login .installAdmin{width:100%;margin-top:12px}
+#installHelp{max-width:min(420px,90vw);border:none;border-radius:20px;color:var(--wine);line-height:1.5}
+#installHelp::backdrop{background:#30112588}
+#shopForm{padding:20px;max-width:680px;margin:auto}
+#shopPreview{display:block;width:100%;max-height:200px;object-fit:contain;margin:10px 0}
+#shopStatus{font-size:14px;color:var(--wine)}
+@media(max-width:700px){
+ .tabs{flex-wrap:wrap;gap:6px;margin:14px 0}
+ .tab{font-size:13px;min-height:42px;padding:7px 10px}
+ .field input,.field textarea{min-width:0;max-width:100%;font-size:16px}
+ .login{padding:21px}
+ .top h1,.login h1{font-size:27px}
+ .top{gap:10px}
+}
+@media(display-mode:standalone){.installAdmin{display:none}}
 </style>
 </head>
 
 <body>
+<dialog id="installHelp" aria-labelledby="installTitle">
+<h2 id="installTitle">Install Srilatha Admin</h2>
+<p><b>Android · Chrome</b><br>Open ⋮ → Add to Home screen → Install.</p>
+<p><b>iPhone · Safari</b><br>Tap Share → Add to Home Screen. Turn on Open as Web App if shown, then tap Add.</p>
+<p>Use your own phone. Internet and admin sign-in are required.</p>
+<form method="dialog"><button class="btn primary">Close</button></form></dialog>
 
 <div id="loginView" class="shell">
  <div class="card login">
-  <h1>Srilatha Admin</h1>
+  <img src="/admin-full-logo.png" width="560" height="199" alt="Srilatha Creations"><h1>Srilatha Admin</h1>
   <p>Enter your private admin token.</p>
 
   <div class="field">
@@ -276,7 +307,7 @@ th{
 
   <button class="btn primary" style="width:100%;margin-top:16px" onclick="login()">
    Login
-  </button>
+  </button><button type="button" class="btn secondary installAdmin" onclick="installAdmin()">Install Admin App</button>
  </div>
 </div>
 
@@ -287,17 +318,23 @@ th{
    <h1>Srilatha Creations Admin</h1>
    <p>Products • Orders • Offers • Coupons</p>
   </div>
-  <button class="btn secondary" onclick="logout()">Logout</button>
+  <div><button type="button" class="btn secondary installAdmin" onclick="installAdmin()">Install Admin App</button> <button class="btn secondary" onclick="logout()">Logout</button></div>
  </div>
 
  <div class="tabs">
   <button id="ordersTab" class="tab active" onclick="showTab('orders')">Orders</button>
   <button id="productsTab" class="tab" onclick="showTab('products')">Products</button>
   <button id="offersTab" class="tab" onclick="showTab('offers')">Offers</button>
-  <button id="couponsTab" class="tab" onclick="showTab('coupons')">Coupons</button>
+  <button id="shopTab" class="tab" onclick="showTab('shop')">My Shop</button>
+  <button id="couponsTab"  class="tab" onclick="showTab('coupons')">Coupons</button>
  </div>
 
- <section id="ordersSection">
+ <section id="shopSection" class="hidden"><form class="card" id="shopForm">
+<h2>My Shop</h2><div class="field"><label for="shopImage">Founder photo · JPG, PNG or WebP</label>
+<img id="shopPreview" alt="Founder photo preview"><input type="file" accept="image/jpeg,image/png,image/webp" id="shopImage"><input type="hidden" name="photo"></div>
+<div class="field"><label for="shoplocation">Shop address</label><input name="location" id="shoplocation" maxlength="150" required ></div><div class="field"><label for="shophours">Opening hours</label><input name="hours" id="shophours" maxlength="80" required ></div><div class="field"><label for="shopphone">Phone · 10 digits</label><input name="phone" id="shopphone" maxlength="10" required inputmode="tel" pattern="[6-9][0-9]{9}"></div><div class="field"><label for="shopwhatsapp">WhatsApp · 10 digits</label><input name="whatsapp" id="shopwhatsapp" maxlength="10" required inputmode="tel" pattern="[6-9][0-9]{9}"></div><div class="field"><label for="shopinstagram">Instagram username without @</label><input name="instagram" id="shopinstagram" maxlength="30" required pattern="[A-Za-z0-9_.]{1,30}"></div><div class="field"><label for="shopDesc">About the shop · leave blank for original text</label><textarea name="description" maxlength="500" id="shopDesc"></textarea></div>
+<p id="shopStatus" role="status"></p><button id="shopSave" disabled class="btn primary">Save shop details</button></form></section>
+<section id="ordersSection">
   <div class="toolbar">
    <input id="orderSearch" placeholder="Search order, customer or mobile..." oninput="renderOrders()">
    <button class="btn secondary" onclick="loadOrders()">Refresh Orders</button>
@@ -705,6 +742,8 @@ async function login(){
 function logout(){
 
  adminToken="";
+ document.getElementById("token").value="";
+ shopForm.reset();shopLoaded=false;shopSave.disabled=true;shopPreview.removeAttribute("src");
  sessionStorage.removeItem("srilatha_admin_token");
 
  document.getElementById("adminView").classList.add("hidden");
@@ -716,14 +755,84 @@ async function openAdmin(){
  document.getElementById("loginView").classList.add("hidden");
  document.getElementById("adminView").classList.remove("hidden");
 
+ showTab("orders");
  await loadOrders();
 }
+
+let installEvent;
+const installed=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+function hideInstall(){document.querySelectorAll('.installAdmin').forEach(b=>b.hidden=true)}
+if(installed())hideInstall();
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e});
+window.addEventListener('appinstalled',hideInstall);
+if('serviceWorker' in navigator)navigator.serviceWorker.register('/admin-sw.js',{scope:'/admin'}).catch(()=>{});
+async function installAdmin(){
+ if(installEvent){
+  const e=installEvent;installEvent=null;
+  try{await e.prompt();await e.userChoice;return}catch{}
+ }
+ document.getElementById('installHelp').showModal();
+}
+const shopForm=document.getElementById('shopForm');
+const shopStatus=document.getElementById('shopStatus');
+const shopSave=document.getElementById('shopSave');
+const shopImage=document.getElementById('shopImage');
+const shopPreview=document.getElementById('shopPreview');
+let shopLoaded=false;
+async function readShop(){
+ if(shopLoaded)return;
+ shopStatus.textContent='Loading…';
+ try{
+  const r=await fetch('/api/shop',{cache:'no-store'});
+  const data=await r.json();
+  if(!r.ok||!data.success)throw Error();
+  for(const [key,value] of Object.entries(data.shop))shopForm.elements.namedItem(key).value=value;
+  shopPreview.src=data.shop.photo||'/assets/images/about-srilatha.jpg';
+  shopStatus.textContent='Only enter information intended for the public website.';
+  shopSave.disabled=false;shopLoaded=true;
+ }catch{shopStatus.textContent='Could not load details. Tap My Shop to retry.'}
+}
+shopImage.onchange=()=>{
+ const file=shopImage.files[0];
+ shopPreview.src=file?URL.createObjectURL(file):shopForm.elements.photo.value||'/assets/images/about-srilatha.jpg';
+};
+async function mobilePhoto(file){
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024*1024)throw Error('Choose a JPG, PNG or WebP up to 20 MB.');
+ const bitmap=await createImageBitmap(file);
+ const c=document.createElement('canvas'),scale=Math.min(1,1600/Math.max(bitmap.width,bitmap.height));
+ c.width=Math.round(bitmap.width*scale);c.height=Math.round(bitmap.height*scale);
+ c.getContext('2d').drawImage(bitmap,0,0,c.width,c.height);bitmap.close();
+ const blob=await new Promise(resolve=>c.toBlob(resolve,'image/webp',0.88));
+ const output=blob && blob.size<file.size && blob.type==='image/webp'?new File([blob],'photo.webp',{type:blob.type}):file;
+ if(output.size>5*1024*1024)throw Error('Please select a smaller photo.');
+ return output;
+}
+shopForm.onsubmit=async e=>{
+ e.preventDefault();if(shopSave.disabled)return;
+ shopSave.disabled=true;shopStatus.textContent='Saving…';
+ try{
+  const body=Object.fromEntries(new FormData(shopForm));
+  if(shopImage.files.length){
+   const form=new FormData();
+   form.append('file',await mobilePhoto(shopImage.files[0]));
+   const res=await fetch('/api/admin/upload-image',{method:'POST',headers:headers(),body:form});
+   const upload=await res.json();
+   if(!res.ok||!upload.success)throw Error('Photo upload failed. Sign in again or retry.');
+   body.photo=upload.image_url;shopForm.elements.photo.value=body.photo;shopImage.value='';
+  }
+  const r=await fetch('/api/shop',{method:'PUT',headers:headers({'Content-Type':'application/json'}),body:JSON.stringify(body)});
+  const result=await r.json();
+  if(!r.ok||!result.success)throw Error(result.error||'Save failed');
+  shopStatus.textContent='Saved. New photos may take a few minutes to appear.';
+ }catch(err){shopStatus.textContent=err.message}
+ finally{shopSave.disabled=false}
+};
 
 /* TABS */
 
 function showTab(tab){
 
- ["orders","products","offers","coupons"].forEach(name=>{
+ ["orders","products","offers","coupons","shop"].forEach(name=>{
 
   document
    .getElementById(name+"Section")
@@ -735,6 +844,7 @@ function showTab(tab){
 
  });
 
+ if(tab==="shop")readShop();
  if(tab==="products")loadProducts();
  if(tab==="offers")loadOffers();
  if(tab==="coupons")loadCoupons();
@@ -1121,8 +1231,8 @@ function previewProductImage(){
   return;
  }
 
- if(file.size>5*1024*1024){
-  toast("Image must be under 5 MB");
+ if(file.size>20*1024*1024){
+  toast("Image must be under 20 MB");
   input.value="";
   return;
  }
@@ -1141,7 +1251,7 @@ async function uploadProductImage(){
  }
 
  const form=new FormData();
- form.append("file",file);
+ form.append("file",await mobilePhoto(file));
 
  const response=await fetch("/api/admin/upload-image",{
   method:"POST",
@@ -1378,8 +1488,8 @@ function previewOfferImage(){
   return;
  }
 
- if(file.size>5*1024*1024){
-  toast("Offer image must be under 5 MB");
+ if(file.size>20*1024*1024){
+  toast("Offer image must be under 20 MB");
   return;
  }
 
@@ -1397,7 +1507,7 @@ async function uploadOfferImage(){
  }
 
  const form=new FormData();
- form.append("file",file);
+ form.append("file",await mobilePhoto(file));
 
  const response=await fetch("/api/admin/upload-offer-image",{
   method:"POST",
