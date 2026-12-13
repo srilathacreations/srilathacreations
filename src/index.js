@@ -167,6 +167,7 @@ export default {
       ) / 100;
     };
 
+    class CouponError extends Error {}
     const getValidCoupon =
       async (
         code,
@@ -196,7 +197,7 @@ export default {
             .first();
 
         if (!coupon) {
-          throw new Error(
+          throw new CouponError(
             "Invalid or inactive coupon code"
           );
         }
@@ -216,7 +217,7 @@ export default {
             ) &&
             now < start
           ) {
-            throw new Error(
+            throw new CouponError(
               "This coupon is not active yet"
             );
           }
@@ -234,7 +235,7 @@ export default {
             ) &&
             now > end
           ) {
-            throw new Error(
+            throw new CouponError(
               "This coupon has expired"
             );
           }
@@ -248,7 +249,7 @@ export default {
         if (
           subtotal < minOrder
         ) {
-          throw new Error(
+          throw new CouponError(
             `Minimum order amount for this coupon is ₹${minOrder.toLocaleString("en-IN")}`
           );
         }
@@ -266,7 +267,7 @@ export default {
             coupon.usage_limit
           )
         ) {
-          throw new Error(
+          throw new CouponError(
             "This coupon usage limit has been reached"
           );
         }
@@ -278,7 +279,7 @@ export default {
           );
 
         if (discount <= 0) {
-          throw new Error(
+          throw new CouponError(
             "This coupon does not provide a valid discount"
           );
         }
@@ -1026,89 +1027,8 @@ if (!customerSession) {
         // CUSTOMER
         // -------------------------
 
-        const existingCustomer =
-          await env.DB
-            .prepare(
-              `SELECT id
-               FROM customers
-               WHERE phone = ?
-               ORDER BY id DESC
-               LIMIT 1`
-            )
-            .bind(phone)
-            .first();
-
-        let customerId;
-
-        if (
-          existingCustomer
-        ) {
-          customerId =
-            Number(
-              existingCustomer.id
-            );
-
-          await env.DB
-            .prepare(
-              `UPDATE customers
-               SET
-                 name = ?,
-                 email = ?,
-                 address = ?,
-                 city = ?,
-                 state = ?,
-                 pincode = ?
-               WHERE id = ?`
-            )
-            .bind(
-              customerName,
-              email || null,
-              address,
-              city || null,
-              state || null,
-              pincode || null,
-              customerId
-            )
-            .run();
-        } else {
-          const createdCustomer =
-            await env.DB
-              .prepare(
-                `INSERT INTO customers
-                (
-                  name,
-                  phone,
-                  email,
-                  address,
-                  city,
-                  state,
-                  pincode
-                )
-                VALUES
-                (?, ?, ?, ?, ?, ?, ?)
-                RETURNING id`
-              )
-              .bind(
-                customerName,
-                phone,
-                email || null,
-                address,
-                city || null,
-                state || null,
-                pincode || null
-              )
-              .first();
-
-          customerId =
-            Number(
-              createdCustomer.id
-            );
-        }
-
-        // -------------------------
-        // ORDER NUMBER
-        // -------------------------
-
+        // An order belongs to the signed-in account, even for a different delivery phone.
+        const customerId = Number(customerSession.customer_id);
         const now =
           new Date();
 
@@ -1137,8 +1057,34 @@ if (!customerSession) {
         // CREATE ORDER
         // -------------------------
 
-        const createdOrder =
-          await env.DB
+        // D1 batch rolls back every write if a stock or coupon guard fails.
+        const stmt = (sql,...args) => env.DB.prepare(sql).bind(...args);
+        const checks = new Map();
+        for (const item of verifiedItems) {
+          checks.set(item.product_id,(checks.get(item.product_id)||0)+item.quantity);
+        }
+        const guard = (query,...args) => stmt(
+          'INSERT INTO checkout_guard(ok) SELECT 0 WHERE NOT EXISTS ('+query+')', ...args);
+        const writes = [
+          guard('SELECT 1 FROM customers WHERE id=?',customerId),
+          guard('SELECT 1 WHERE NOT EXISTS (SELECT 1 FROM orders WHERE order_number=?)',orderNumber)
+        ];
+        for (const [id,qty] of checks) {
+          const price=verifiedItems.find(item=>item.product_id===id).price;
+          writes.push(guard('SELECT 1 FROM products WHERE id=? AND is_active=1 AND stock>=? AND (CASE WHEN sale_price>0 THEN sale_price ELSE price END)=?',id,qty,price));
+          writes.push(stmt('UPDATE products SET stock=stock-? WHERE id=?',qty,id));
+        }
+        if(coupon){
+          writes.push(guard(`SELECT 1 FROM coupons WHERE id=? AND is_active=1
+            AND (COALESCE(usage_limit,0)<=0 OR COALESCE(used_count,0)<usage_limit)
+            AND UPPER(TRIM(code))=? AND discount_type=? AND discount_value=?
+            AND max_discount IS ? AND min_order_amount IS ? AND start_at IS ? AND end_at IS ?`,
+            coupon.id,couponCode,coupon.discount_type,coupon.discount_value,coupon.max_discount??null,
+            coupon.min_order_amount??null,coupon.start_at??null,coupon.end_at??null));
+          writes.push(stmt('UPDATE coupons SET used_count=COALESCE(used_count,0)+1 WHERE id=?',coupon.id));
+        }
+        const orderIndex = writes.length;
+        writes.push(env.DB
             .prepare(
               `INSERT INTO orders
               (
@@ -1188,90 +1134,21 @@ if (!customerSession) {
               "pending",
               null,
               "pending"
-            )
-            .first();
-
-        const orderId =
-          Number(
-            createdOrder.id
-          );
-
-        // -------------------------
-        // ORDER ITEMS + STOCK
-        // -------------------------
-
-        for (
-          const item of
-          verifiedItems
-        ) {
-          await env.DB
-            .prepare(
-              `INSERT INTO order_items
-              (
-                order_id,
-                product_id,
-                product_name,
-                quantity,
-                price,
-                total
-              )
-              VALUES (?, ?, ?, ?, ?, ?)`
-            )
-            .bind(
-              orderId,
-              item.product_id,
-              item.product_name,
-              item.quantity,
-              item.price,
-              item.total
-            )
-            .run();
-
-          const stockUpdate =
-            await env.DB
-              .prepare(
-                `UPDATE products
-                 SET stock =
-                   stock - ?
-                 WHERE id = ?
-                 AND stock >= ?`
-              )
-              .bind(
-                item.quantity,
-                item.product_id,
-                item.quantity
-              )
-              .run();
-
-          if (
-            Number(
-              stockUpdate
-                .meta?.changes ||
-              0
-            ) !== 1
-          ) {
-            throw new Error(
-              `Unable to update stock for ${item.product_name}`
-            );
-          }
+            ));
+        for(const item of verifiedItems){
+          writes.push(stmt(`INSERT INTO order_items(order_id,product_id,product_name,quantity,price,total)
+            SELECT id,?,?,?,?,? FROM orders WHERE order_number=?`,item.product_id,item.product_name,
+            item.quantity,item.price,item.total,orderNumber));
         }
-
-        // -------------------------
-        // COUPON USAGE
-        // -------------------------
-
-        if (coupon) {
-          await env.DB
-            .prepare(
-              `UPDATE coupons
-               SET used_count =
-                 used_count + 1
-               WHERE id = ?`
-            )
-            .bind(
-              coupon.id
-            )
-            .run();
+        let orderId;
+        try {
+          const results=await env.DB.batch(writes);
+          orderId=Number(results[orderIndex].results[0].id);
+        } catch(err) {
+          if(String(err.message).includes('checkout_conflict')){
+            return json({success:false,error:'Stock or offer changed. Refresh your cart and try again.'},409);
+          }
+          throw err;
         }
 
         return json(
@@ -1331,6 +1208,7 @@ if (!customerSession) {
         );
 
       } catch (error) {
+        if(error instanceof CouponError) return json({success:false,error:error.message},400);
         console.error(
           "Order API error:",
           error
@@ -1340,8 +1218,7 @@ if (!customerSession) {
           {
             success: false,
             error:
-              error.message ||
-              "Unable to place order"
+              "Unable to place order. Please check My Orders before trying again."
           },
           500
         );
@@ -2700,98 +2577,24 @@ if (!customer) {
           );
         }
 
-        // Restore product stock
-        if (
-          oldStatus !==
-            "cancelled" &&
-          newStatus ===
-            "cancelled"
-        ) {
-          const items =
-            await env.DB
-              .prepare(
-                `SELECT
-                  product_id,
-                  quantity
-                 FROM order_items
-                 WHERE order_id = ?`
-              )
-              .bind(
-                orderId
-              )
-              .all();
-
-          for (
-            const item of
-            items.results
-          ) {
-            if (
-              item.product_id
-            ) {
-              await env.DB
-                .prepare(
-                  `UPDATE products
-                   SET stock =
-                     stock + ?
-                   WHERE id = ?`
-                )
-                .bind(
-                  Number(
-                    item.quantity ||
-                    0
-                  ),
-                  Number(
-                    item.product_id
-                  )
-                )
-                .run();
-            }
-          }
+        // Recheck the current status in the same transaction as the restock.
+        const update=env.DB.prepare(`UPDATE orders SET order_status=?,
+          shipped_at=CASE WHEN ?='shipped' THEN COALESCE(shipped_at,CURRENT_TIMESTAMP) ELSE shipped_at END,
+          payment_status=CASE WHEN ?='delivered' AND LOWER(payment_method) IN ('cod','cash on delivery')
+            THEN 'paid' ELSE payment_status END
+          WHERE id=? AND LOWER(COALESCE(order_status,'pending'))!='cancelled' RETURNING id`)
+          .bind(newStatus,newStatus,newStatus,orderId);
+        if(newStatus==='cancelled'){
+          await env.DB.batch([
+            env.DB.prepare(`UPDATE products SET stock=stock+(
+              SELECT SUM(quantity) FROM order_items WHERE order_id=? AND product_id=products.id)
+              WHERE id IN (SELECT product_id FROM order_items WHERE order_id=?)
+              AND EXISTS(SELECT 1 FROM orders WHERE id=? AND LOWER(COALESCE(order_status,'pending'))!='cancelled')`)
+              .bind(orderId,orderId,orderId),update
+          ]);
+        }else if(!await update.first()){
+          return json({success:false,error:'Order already cancelled'},409);
         }
-
-        if (
-          newStatus ===
-            "shipped"
-        ) {
-          await env.DB
-            .prepare(
-              `UPDATE orders
-               SET
-                 order_status = ?,
-                 shipped_at =
-                   COALESCE(
-                     shipped_at,
-                     CURRENT_TIMESTAMP
-                   )
-               WHERE id = ?`
-            )
-            .bind(
-              newStatus,
-              orderId
-            )
-            .run();
-        } else {
-  await env.DB
-    .prepare(
-      `UPDATE orders
-       SET
-         order_status = ?,
-         payment_status =
-           CASE
-             WHEN ? = 'delivered'
-              AND LOWER(payment_method) IN ('cod','cash on delivery')
-             THEN 'paid'
-             ELSE payment_status
-           END
-       WHERE id = ?`
-    )
-    .bind(
-      newStatus,
-      newStatus,
-      orderId
-    )
-    .run();
-}
 
         return json({
           success: true,
@@ -4973,3 +4776,4 @@ if (!customer) {
     );
   }
 };
+
