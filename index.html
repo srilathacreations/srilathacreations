@@ -917,6 +917,14 @@ footer{
  .coupon-row{flex-direction:column}
  .coupon-row button{padding:11px}
 }
+#customerLoginModal .track-card{max-width:480px;max-height:90dvh;overflow:auto}
+#customerLoginModal .checkout-head h2{font-size:26px}
+.accountModes{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px}
+.accountModes button{border:1px solid #ead6df;background:#fff;color:#62394a;padding:10px 3px;border-radius:12px;font:600 12px/1.4 system-ui;cursor:pointer}
+.accountModes b{display:block;font-size:15px}
+.accountModes button[aria-pressed=true]{background:#fff1f6;border-color:#ba1760;color:#93134e}
+#customerLoginModal label{display:block;margin-top:10px}
+#customerLoginResult{font-size:14px}
 </style>
 <style>
 #more[hidden]{display:none}
@@ -2093,7 +2101,7 @@ footer{margin-top:8px}
   <div class="track-card">
 
     <div class="checkout-head">
-      <h2>Login / My Account</h2>
+      <h2>My Account</h2>
 
       <button
         class="close-checkout"
@@ -2101,58 +2109,22 @@ footer{margin-top:8px}
       >×</button>
     </div>
 
-   <div id="customerLoginStep1">
-
+   <form id="customerLoginStep1" onsubmit="event.preventDefault();requestCustomerOtp()">
+  <div class="accountModes" role="group" aria-label="Account options">
+    <button type="button" aria-pressed="true" onclick="setCustomerMode(false)">Existing Customer<b>Login</b></button>
+    <button type="button" aria-pressed="false" onclick="setCustomerMode(true)">New Customer<b>Create Account</b></button>
+  </div>
   <div class="checkout-field">
-    <label>Email Address *</label>
-    <input
-      id="customerLoginEmail"
-      type="email"
-      placeholder="Enter your email address"
-    >
+    <label for="customerLoginEmail" id="accountEmailLabel">Registered Email *</label>
+    <input id="customerLoginEmail" type="email" autocomplete="email" placeholder="Enter your email address" required>
   </div>
-
-  <div
-    style="
-      margin:12px 0 8px;
-      font-size:12px;
-      color:#745e69;
-    "
-  >
-    New customer? Enter your name and mobile number below.
-    Existing customers can leave these two fields blank.
+  <div id="registrationFields" hidden>
+    <div class="checkout-field"><label for="customerLoginName">Full Name *</label><input id="customerLoginName" autocomplete="name" disabled></div>
+    <div class="checkout-field"><label for="customerLoginPhone">Mobile Number *</label><input id="customerLoginPhone" type="tel" inputmode="numeric" maxlength="10" autocomplete="tel-national" placeholder="10-digit mobile number" disabled></div>
   </div>
-
-  <div class="checkout-field">
-    <label>Name <span style="font-weight:400">(New customers only)</span></label>
-    <input
-      id="customerLoginName"
-      type="text"
-      placeholder="Enter your name"
-    >
-  </div>
-
-  <div class="checkout-field">
-    <label>Mobile Number <span style="font-weight:400">(New customers only)</span></label>
-    <input
-      id="customerLoginPhone"
-      type="tel"
-      inputmode="numeric"
-      maxlength="10"
-      placeholder="Enter 10-digit mobile number"
-    >
-  </div>
-
-  <button
-    class="place-order"
-    onclick="requestCustomerOtp()"
-  >
-    Send OTP
-  </button>
-
-</div>
-
-    <div
+  <button class="place-order" id="sendCustomerCode" type="submit">Send Login OTP</button>
+</form>
+<div
       id="customerLoginStep2"
       style="display:none"
     >
@@ -2160,7 +2132,7 @@ footer{margin-top:8px}
       <div class="checkout-field">
         <label>6-Digit OTP *</label>
         <input
-          id="customerLoginOtp"
+          id="customerLoginOtp" autocomplete="one-time-code"
           type="text"
           inputmode="numeric"
           maxlength="6"
@@ -2172,13 +2144,13 @@ footer{margin-top:8px}
         class="place-order"
         onclick="verifyCustomerOtp()"
       >
-        Verify & Login
+        Verify & Continue
       </button>
-
+      <button type="button" style="margin-top:12px;padding:10px;background:white;color:#921047;border:0;cursor:pointer" onclick="setCustomerMode(!document.getElementById('registrationFields').hidden)">Back to details</button>
     </div>
 
     <div
-      id="customerLoginResult"
+      id="customerLoginResult" role="status"
       style="margin-top:14px"
     ></div>
 
@@ -3126,6 +3098,25 @@ function finishOrder(){
 }
 /* CUSTOMER LOGIN */
 
+let customerModeVersion=0;
+function setCustomerMode(create){
+  customerModeVersion++;
+  const field=id=>document.getElementById(id);
+  field("registrationFields").hidden=!create;
+  for(const input of field("registrationFields").querySelectorAll("input")){
+    input.disabled=!create;
+    input.required=create;
+  }
+  document.querySelectorAll("#customerLoginModal .accountModes button").forEach((btn,i)=>btn.setAttribute("aria-pressed",String(i===Number(create))));
+  field("accountEmailLabel").textContent=create?"Email Address *":"Registered Email *";
+  field("sendCustomerCode").textContent=create?"Send Registration OTP":"Send Login OTP";
+  field("sendCustomerCode").disabled=false;
+  field("customerLoginEmail").readOnly=false;
+  field("customerLoginStep1").style.display="block";
+  field("customerLoginStep2").style.display="none";
+  field("customerLoginOtp").value="";
+  field("customerLoginResult").textContent="";
+}
 function openCustomerLogin(){
 
   const token =
@@ -3147,20 +3138,10 @@ function openCustomerLogin(){
   document
     .getElementById("customerLoginModal")
     .classList.add("show");
-
-  document
-    .getElementById("customerLoginStep1")
-    .style.display = "block";
-
-  document
-    .getElementById("customerLoginStep2")
-    .style.display = "none";
-
-  document
-    .getElementById("customerLoginResult")
-    .innerHTML = "";
+  setCustomerMode(false);
 }
 function closeCustomerLogin(){
+  customerModeVersion++;
 
   document
     .getElementById("customerLoginModal")
@@ -3611,12 +3592,14 @@ async function requestCustomerOtp(){
     .trim()
     .toLowerCase();
 
-  const name = document
+  const version=customerModeVersion;
+  const create=!document.getElementById("registrationFields").hidden;
+  const name = !create ? "" : document
     .getElementById("customerLoginName")
     .value
     .trim();
 
-  let phone = document
+  let phone = !create ? "" : document
     .getElementById("customerLoginPhone")
     .value
     .replace(/\D/g,"");
@@ -3635,7 +3618,7 @@ async function requestCustomerOtp(){
     return;
   }
 
-  if(name || phone){
+  if(create){
 
     if(!name){
       result.innerHTML =
@@ -3658,7 +3641,11 @@ async function requestCustomerOtp(){
     }
   }
 
-  result.innerHTML = "Sending OTP...";
+  const send=document.getElementById("sendCustomerCode");
+  if(send.disabled)return;
+  send.disabled=true;
+  document.getElementById("customerLoginEmail").readOnly=true;
+  result.textContent="Sending OTP...";
 
   try{
 
@@ -3679,7 +3666,12 @@ async function requestCustomerOtp(){
 
     const data = await response.json();
 
+    if(version!==customerModeVersion)return;
     if(!response.ok || !data.success){
+      if(!create && data.error==="Enter your name for new customer registration"){
+        result.textContent="No account found for this email. Check your registered email or select New Customer to create an account.";
+        return;
+      }
       throw new Error(
         data.error || "Unable to send OTP"
       );
@@ -3699,14 +3691,21 @@ async function requestCustomerOtp(){
       </div>`;
 
   }catch(error){
+    if(version!==customerModeVersion)return;
 
     result.innerHTML =
       `<div style="color:#b21849">
         ${esc(error.message)}
       </div>`;
+  }finally{
+    if(version===customerModeVersion){
+      send.disabled=false;
+      document.getElementById("customerLoginEmail").readOnly=false;
+    }
   }
 }
 async function verifyCustomerOtp(){
+  const version=customerModeVersion;
   const email = document
     .getElementById("customerLoginEmail")
     .value
@@ -3755,6 +3754,7 @@ async function verifyCustomerOtp(){
       );
     }
 
+    if(version!==customerModeVersion)return;
     localStorage.setItem(
       "srilatha_customer_token",
       data.token
@@ -3773,7 +3773,7 @@ async function verifyCustomerOtp(){
       </div>`;
 
     setTimeout(()=>{
-
+  if(version!==customerModeVersion)return;
   closeCustomerLogin();
 
  if(!document.getElementById("checkoutModal").classList.contains("show"))openCustomerProfile();
@@ -4023,3 +4023,4 @@ loadOffers();
 
 </body>
 </html>
+
